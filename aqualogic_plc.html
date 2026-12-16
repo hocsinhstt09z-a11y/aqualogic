@@ -1,0 +1,2235 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>AquaLogic — Phòng Điều Khiển PLC · SCADA</title>
+<style>
+  :root {
+    --bg: #071318;
+    --bg-deep: #040d11;
+    --panel: rgba(13, 27, 34, 0.90);
+    --panel-solid: #0f2129;
+    --line: rgba(148, 226, 238, 0.16);
+    --text: #eef6f7;
+    --dim: #8fb1b9;
+    --emerald: #10b981;
+    --cyan: #22d3ee;
+    --amber: #f59e0b;
+    --coral: #f43f5e;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .c-emerald { color: var(--emerald); }
+  .c-cyan { color: var(--cyan); }
+  .c-amber { color: var(--amber); }
+  .c-coral { color: var(--coral); }
+  .c-dim { color: var(--dim); }
+
+  /* App Shell: Top SCADA Header + 2-Column Workspace */
+  .app-shell {
+    display: flex; flex-direction: column; width: 100vw; height: 100vh; overflow: hidden;
+  }
+
+  /* Top SCADA Toolbar */
+  .topbar {
+    flex-shrink: 0;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 12px;
+    background: rgba(8, 20, 26, 0.96);
+    border-bottom: 1px solid var(--line);
+    z-index: 20;
+  }
+  .brand-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .cpu-badge {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 10px; border-radius: 10px;
+    background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.4);
+    font-size: 12px; font-weight: 800;
+  }
+  .led-dot {
+    width: 9px; height: 9px; border-radius: 50%; display: inline-block;
+    box-shadow: 0 0 8px currentColor;
+  }
+  .led-green { background: #10b981; color: #10b981; }
+  .led-amber { background: #f59e0b; color: #f59e0b; }
+  .led-red   { background: #f43f5e; color: #f43f5e; }
+  .led-cyan  { background: #22d3ee; color: #22d3ee; }
+  .led-off   { background: #334155; color: transparent; box-shadow: none; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+  }
+  .toolbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+  .btn {
+    background: rgba(20, 42, 52, 0.92);
+    color: var(--text);
+    border: 1px solid rgba(148, 226, 238, 0.22);
+    border-radius: 9px;
+    padding: 6px 10px;
+    font-size: 11.5px; font-weight: 700;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { background: rgba(30, 62, 76, 0.98); border-color: rgba(34, 211, 238, 0.52); }
+  .btn:active:not(:disabled) { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .btn-emerald {
+    background: linear-gradient(135deg, #059669, #10b981);
+    border-color: #34d399; color: #031510; font-weight: 800;
+  }
+  .btn-amber { background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.5); color: #fcd34d; }
+  .btn-cyan  { background: rgba(34, 211, 238, 0.15); border-color: rgba(34, 211, 238, 0.45); color: #67e8f9; }
+  .btn-coral { background: rgba(244, 63, 94, 0.20); border-color: rgba(244, 63, 94, 0.55); color: #fda4af; }
+  .btn-active { background: rgba(16, 185, 129, 0.25) !important; border-color: var(--emerald) !important; color: #a7f3d0 !important; }
+
+  /* Main Split Workspace */
+  .workspace {
+    flex: 1; min-height: 0;
+    display: grid; grid-template-columns: 1.18fr 1fr; gap: 10px;
+    padding: 10px; overflow: hidden;
+  }
+
+  /* Left Pane: Live P&ID SCADA Canvas */
+  .pid-pane {
+    display: flex; flex-direction: column; min-height: 0;
+    background: var(--bg-deep);
+    border: 1px solid var(--line);
+    border-radius: 14px; overflow: hidden;
+    position: relative;
+  }
+  .pid-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 7px 11px;
+    background: rgba(12, 26, 33, 0.92);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    font-size: 11.5px;
+  }
+  .pid-canvas-wrap { flex: 1; min-height: 220px; position: relative; }
+  #pidCanvas { width: 100%; height: 100%; display: block; cursor: pointer; touch-action: none; }
+  .pid-inspector-bar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 11px;
+    background: rgba(10, 23, 29, 0.95);
+    border-top: 1px solid rgba(255,255,255,0.08);
+    font-size: 11px;
+  }
+
+  /* Right Pane: Industrial PLC Cabinet (Hardware Bar + Tabs) */
+  .plc-pane {
+    display: flex; flex-direction: column; min-height: 0;
+    background: rgba(10, 23, 30, 0.94);
+    border: 1px solid var(--line);
+    border-radius: 14px; overflow: hidden;
+  }
+
+  /* Hardware Control Strip (CPU RUN/STOP + E-STOP + Download) */
+  .hw-strip {
+    flex-shrink: 0;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 11px;
+    background: linear-gradient(180deg, #132833, #0c1c24);
+    border-bottom: 1px solid rgba(148, 226, 238, 0.16);
+  }
+  .key-switch {
+    display: inline-flex; border-radius: 9px; overflow: hidden;
+    border: 1px solid rgba(148, 226, 238, 0.25); background: #071318;
+  }
+  .key-switch button {
+    border: none; background: transparent; color: var(--dim);
+    padding: 5px 10px; font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+  .key-switch button.run-on  { background: #059669; color: #021a12; }
+  .key-switch button.stop-on { background: #d97706; color: #1c0f02; }
+
+  .estop-btn {
+    background: radial-gradient(circle at 35% 30%, #fb7185, #e11d48 65%, #881337);
+    color: #fff; border: 2px solid #fde047; border-radius: 999px;
+    padding: 5px 12px; font-size: 11.5px; font-weight: 900; letter-spacing: 0.4px;
+    cursor: pointer; box-shadow: 0 0 14px rgba(244, 63, 94, 0.45);
+    transition: transform 0.1s ease, filter 0.15s ease;
+  }
+  .estop-btn.engaged {
+    background: radial-gradient(circle at 35% 30%, #9f1239, #4c0519);
+    box-shadow: 0 0 22px rgba(244, 63, 94, 0.85);
+    animation: pulseErr 0.9s infinite;
+  }
+  @keyframes pulseErr {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(1.35); }
+  }
+
+  /* PLC Tabs */
+  .plc-tabs {
+    flex-shrink: 0;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    padding: 6px 8px; background: rgba(6, 15, 20, 0.85);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .plc-tab {
+    padding: 7px 6px; border-radius: 8px; border: 1px solid transparent;
+    background: transparent; color: var(--dim);
+    font-size: 11.5px; font-weight: 700; cursor: pointer; text-align: center;
+  }
+  .plc-tab:hover { background: rgba(255,255,255,0.04); color: var(--text); }
+  .plc-tab.active {
+    background: rgba(34, 211, 238, 0.16);
+    border-color: rgba(34, 211, 238, 0.45);
+    color: #a5f3fc;
+  }
+
+  .tab-body {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 10px;
+    display: none; flex-direction: column; gap: 9px;
+  }
+  .tab-body.active { display: flex; }
+
+  /* Ladder Logic (LD) Diagram Styling */
+  .rung-card {
+    background: rgba(6, 17, 22, 0.92);
+    border: 1px solid rgba(148, 226, 238, 0.16);
+    border-radius: 11px; padding: 8px 10px;
+    transition: border-color 0.2s ease;
+  }
+  .rung-card.energized { border-color: rgba(16, 185, 129, 0.55); box-shadow: inset 0 0 18px rgba(16, 185, 129, 0.08); }
+  .rung-card.disabled-rung { opacity: 0.5; }
+  .rung-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    margin-bottom: 7px; font-size: 11px;
+  }
+
+  .ld-rail-wrap {
+    display: flex; align-items: center; overflow-x: auto; padding: 4px 0;
+  }
+  .ld-rail {
+    width: 4px; align-self: stretch; min-height: 44px; border-radius: 2px; flex-shrink: 0;
+    background: #334155;
+  }
+  .ld-rail.hot { background: #10b981; box-shadow: 0 0 8px rgba(16, 185, 129, 0.7); }
+  .ld-wire {
+    height: 3px; min-width: 14px; flex: 1; background: #334155; transition: background 0.12s ease;
+  }
+  .ld-wire.hot { background: #10b981; box-shadow: 0 0 7px rgba(16, 185, 129, 0.65); }
+
+  .ld-node {
+    flex-shrink: 0; display: flex; flex-direction: column; align-items: center;
+    padding: 3px 6px; border-radius: 7px;
+    background: rgba(18, 36, 46, 0.9); border: 1px solid rgba(148, 226, 238, 0.18);
+    font-size: 10.5px; cursor: pointer; transition: border-color 0.15s ease, transform 0.1s ease;
+  }
+  .ld-node:hover { border-color: var(--cyan); transform: translateY(-1px); }
+  .ld-node.hot { border-color: #10b981; background: rgba(16, 185, 129, 0.16); }
+  .ld-symbol { font-family: ui-monospace, monospace; font-weight: 900; font-size: 12.5px; letter-spacing: 0.4px; }
+  .ld-tag { font-size: 9.5px; color: var(--dim); margin-top: 1px; }
+  .ld-live { font-size: 9.5px; font-weight: 800; color: var(--amber); }
+
+  .rung-controls {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+    margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(255,255,255,0.08);
+    font-size: 10.5px;
+  }
+  .mini-btn {
+    padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700;
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.15);
+    color: var(--text); cursor: pointer;
+  }
+  .mini-btn:hover { border-color: var(--cyan); background: rgba(34, 211, 238, 0.15); }
+
+  /* HMI 3-Way Switch Cabinet */
+  .hmi-row {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px; border-radius: 10px;
+    background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.08);
+  }
+  .hmi-row.active-q { border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.07); }
+  .tri-switch {
+    display: inline-flex; border-radius: 8px; overflow: hidden;
+    border: 1px solid rgba(148, 226, 238, 0.22); background: #071318;
+  }
+  .tri-switch button {
+    border: none; background: transparent; color: var(--dim);
+    padding: 4px 8px; font-size: 10.5px; font-weight: 800; cursor: pointer;
+  }
+  .tri-switch button.s-off  { background: #334155; color: #f8fafc; }
+  .tri-switch button.s-man  { background: #f59e0b; color: #1c1002; }
+  .tri-switch button.s-auto { background: #10b981; color: #031510; }
+
+  /* I/O Table */
+  .io-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .io-cell {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 5px 8px; border-radius: 8px; font-size: 10.5px;
+    background: rgba(5, 15, 20, 0.85); border: 1px solid rgba(255,255,255,0.07);
+  }
+
+  /* Structured Text Code & Diagnostic Log */
+  .st-code {
+    background: #050f14; border: 1px solid rgba(34, 211, 238, 0.22);
+    border-radius: 10px; padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px; line-height: 1.55; color: #bae6fd;
+    white-space: pre-wrap; overflow-x: auto;
+  }
+  .st-kw { color: #f59e0b; font-weight: 700; }
+  .st-io { color: #34d399; font-weight: 700; }
+  .st-cm { color: #64748b; }
+
+  .log-box {
+    display: flex; flex-direction: column; gap: 5px;
+    background: #050f14; border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px; padding: 8px 10px; max-height: 220px; overflow-y: auto;
+    font-size: 11px;
+  }
+  .term-link {
+    text-decoration: underline dotted var(--cyan); color: #67e8f9; cursor: pointer; font-weight: 700;
+  }
+  .term-link:hover { color: #fde047; }
+
+  /* Toast Banner */
+  #toastBanner {
+    position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 60;
+    padding: 8px 16px; border-radius: 12px;
+    background: rgba(7, 20, 26, 0.96); border: 1px solid rgba(34, 211, 238, 0.55);
+    color: #e0f2fe; font-size: 12px; font-weight: 700; text-align: center;
+    max-width: min(92vw, 560px); pointer-events: none;
+    opacity: 0; transition: opacity 0.2s ease;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.55);
+  }
+  #toastBanner.show { opacity: 1; }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 70;
+    background: rgba(3, 10, 14, 0.76); backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center; padding: 14px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: min(760px, 96vw); max-height: 88vh; overflow-y: auto;
+    background: #0e1e26; border: 1px solid rgba(148, 226, 238, 0.24);
+    border-radius: 16px; padding: 16px 18px;
+    box-shadow: 0 22px 60px rgba(0,0,0,0.68);
+  }
+  .modal-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  .close-btn {
+    width: 30px; height: 30px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(255,255,255,0.06); color: var(--text); cursor: pointer; font-size: 16px;
+  }
+  .card {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 11px; padding: 10px 12px;
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .tag { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 700; }
+  .tag-green { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); }
+  .tag-amber { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
+  .tag-coral { background: rgba(244, 63, 94, 0.2); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.4); }
+  .tag-cyan  { background: rgba(34, 211, 238, 0.2); color: #67e8f9; border: 1px solid rgba(34, 211, 238, 0.4); }
+
+  select, input[type="number"] {
+    background: #071318; color: var(--text);
+    border: 1px solid rgba(148, 226, 238, 0.28); border-radius: 7px;
+    padding: 5px 8px; font-size: 11.5px; font-weight: 600;
+  }
+
+  /* Responsive Tablet / Mobile Stack */
+  @media (max-width: 960px) {
+    html, body { overflow: auto; }
+    .app-shell { height: auto; min-height: 100vh; overflow: visible; }
+    .workspace { grid-template-columns: 1fr; overflow: visible; }
+    .pid-canvas-wrap { height: 390px; }
+    .plc-pane { min-height: 520px; }
+    .grid-2, .io-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- TOP SCADA HEADER -->
+  <header class="topbar">
+    <div class="brand-group">
+      <button class="btn btn-cyan" id="btnBackHub" style="display:none" onclick="backToHub()">⬅ Sân Tổng</button>
+      <div class="cpu-badge">
+        <span id="topLedRun" class="led-dot led-green"></span>
+        <span>PLC · SCADA <span class="c-cyan mono">CPU-1214C</span></span>
+      </div>
+      <span class="pill c-amber mono">💰 <b id="uiMoney">320k</b></span>
+      <span class="pill c-cyan mono">☀ <b id="uiSolarKw">0.24 kW</b> · 🔋 <b id="uiBattPct">86%</b></span>
+      <span class="pill c-dim mono">🕒 <b id="uiClock" class="c-emerald">10:15</b> · Tải <b id="uiLoadKw" class="c-amber">0.10 kW</b></span>
+    </div>
+    <div class="toolbar-actions">
+      <button class="btn btn-amber" id="btnSimSpeed" onclick="cycleSimSpeed()" title="Tăng tốc thời gian để xem PLC tự kích hoạt các máy">⏩ Tốc độ: 1x</button>
+      <button class="btn btn-coral" onclick="openModal('modalFaults')">⚡ Giả Lập Sự Cố</button>
+      <button class="btn btn-emerald" onclick="openModal('modalMissions')">🎯 Nhiệm Vụ PLC (<span id="uiMissionCnt">0/4</span>)</button>
+      <button class="btn btn-cyan" onclick="openModal('modalVocab')">📚 Từ Vựng EN/JP</button>
+      <button class="btn" onclick="openModal('modalHelp')">❓ Cách chơi</button>
+      <button class="btn" id="btnDayNight" onclick="toggleDayNight()">☀ Ban ngày</button>
+      <button class="btn" id="btnSound" onclick="toggleSound()">🔊</button>
+    </div>
+  </header>
+
+  <!-- MAIN 2-COLUMN WORKSPACE -->
+  <main class="workspace">
+    <!-- LEFT: LIVE INTERACTIVE P&ID CANVAS -->
+    <section class="pid-pane">
+      <div class="pid-head">
+        <span><b>🖥 Sơ Đồ Công Nghệ P&ID Thời Gian Thực</b> <span class="c-dim">(Chạm thiết bị để xem địa chỉ PLC & từ vựng EN/JP)</span></span>
+        <span id="uiScanBadge" class="tag tag-green mono">SCAN 10ms · ONLINE</span>
+      </div>
+      <div class="pid-canvas-wrap">
+        <canvas id="pidCanvas"></canvas>
+      </div>
+      <div class="pid-inspector-bar">
+        <div id="pidInspectText">💡 Chạm vào <b>Solar, PLC, Fish Tank, Overflow Filter, Pump, Dosing Pump, Solenoid Valve</b> hoặc <b>6 Luống Rau</b> trên sơ đồ để tra địa chỉ I/O.</div>
+        <div style="display:flex;gap:5px;flex-shrink:0">
+          <button class="btn" style="padding:4px 8px;font-size:10.5px" onclick="cleanFilterManual()">🧽 Rửa Bông Lọc</button>
+          <button class="btn btn-amber" style="padding:4px 8px;font-size:10.5px" onclick="pulseFeederManual()">🐟 Nhả Thức Ăn (Q0.4)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: INDUSTRIAL PLC CABINET (CPU SWITCH + LADDER LOGIC + HMI + ST) -->
+    <section class="plc-pane">
+      <!-- Hardware CPU & Safety Bar -->
+      <div class="hw-strip">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <div class="key-switch" title="Công tắc khóa CPU PLC (RUN / STOP)">
+            <button id="btnCpuRun" class="run-on" onclick="setCpuMode('RUN')">▶ RUN</button>
+            <button id="btnCpuStop" onclick="setCpuMode('STOP')">■ STOP</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:5px;font-size:10.5px" class="mono">
+            <span id="ledRun" class="led-dot led-green"></span>RUN
+            <span id="ledCom" class="led-dot led-cyan"></span>COM
+            <span id="ledErr" class="led-dot led-off"></span>ERR
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <button class="btn btn-cyan" style="padding:5px 9px" onclick="resetFaults()">↺ Reset Fault</button>
+          <button id="btnEstop" class="estop-btn" onclick="toggleEstop()">🛑 E-STOP</button>
+        </div>
+      </div>
+
+      <!-- Cabinet Tabs -->
+      <div class="plc-tabs">
+        <button class="plc-tab active" id="tabBtn_ladder" onclick="switchPlcTab('ladder')">⚡ Ladder Logic (LD)</button>
+        <button class="plc-tab" id="tabBtn_hmi" onclick="switchPlcTab('hmi')">🎛 Tủ HMI & Bảng I/O</button>
+        <button class="plc-tab" id="tabBtn_st" onclick="switchPlcTab('st')">💻 Code ST & Nhật Ký</button>
+      </div>
+
+      <!-- TAB 1: LIVE LADDER LOGIC (LD) -->
+      <div id="tab_ladder" class="tab-body active">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px">
+          <span style="font-size:11.5px"><b class="c-emerald">Chương Trình Ladder (OB1 · Main)</b> — Dòng xanh là đang có điện!</span>
+          <div style="display:flex;gap:5px">
+            <button class="btn btn-cyan" style="padding:4px 8px;font-size:11px" onclick="openModal('modalAddRung')">➕ Thêm Rung</button>
+            <button class="btn btn-emerald" style="padding:4px 9px;font-size:11px" onclick="downloadToPlc()">⬇ Nạp xuống PLC</button>
+          </div>
+        </div>
+        <div id="ladderHelperBanner" class="card" style="padding:8px 10px;font-size:11px;line-height:1.45;border-color:rgba(34,211,238,0.35);background:rgba(34,211,238,0.07)"></div>
+        <div id="ladderList" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+
+      <!-- TAB 2: HMI 3-WAY SWITCHES & LIVE I/O MONITOR -->
+      <div id="tab_hmi" class="tab-body">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <b class="c-cyan" style="font-size:12px">🎛 Công Tắc Chấp Hành (OFF / MAN / AUTO)</b>
+          <button class="btn btn-emerald" style="padding:4px 8px;font-size:10.5px" onclick="setAllAuto()">⚡ Chuyển tất cả AUTO</button>
+        </div>
+        <div id="hmiSwitchList" style="display:flex;flex-direction:column;gap:6px"></div>
+
+        <b class="c-amber" style="font-size:12px;margin-top:4px">🔌 Bảng Giám Sát Ngõ Vào / Ra PLC (Live I/O Table)</b>
+        <div id="ioMonitorGrid" class="io-grid"></div>
+      </div>
+
+      <!-- TAB 3: IEC 61131-3 STRUCTURED TEXT (ST) & DIAGNOSTIC ALARM LOG -->
+      <div id="tab_st" class="tab-body">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <b class="c-cyan" style="font-size:12px">💻 Mã Structured Text (IEC 61131-3) Tự Sinh Từ Ladder</b>
+          <button class="btn" style="padding:4px 8px;font-size:10.5px" onclick="copyStCode()">📋 Copy ST</button>
+        </div>
+        <div id="stCodeBox" class="st-code"></div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:4px">
+          <b class="c-amber" style="font-size:12px">🚨 Diagnostic Alarm Log (Bấm từ gạch chân để học EN/JP)</b>
+          <button class="btn" style="padding:3px 7px;font-size:10px" onclick="clearLogs()">Xóa log</button>
+        </div>
+        <div id="alarmLogBox" class="log-box"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- TOAST NOTIFICATION -->
+<div id="toastBanner"></div>
+
+<!-- ================= MODAL: ADD CUSTOM LADDER RUNG ================= -->
+<div id="modalAddRung" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal-card" style="width:min(580px, 95vw)">
+    <div class="modal-head">
+      <h2>➕ Tạo Rung Ladder Logic Mới (OB1)</h2>
+      <button class="close-btn" onclick="closeModals()">✕</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:12px">
+      <div class="card">
+        <div class="grid-2">
+          <div>
+            <label class="c-dim">1. Chọn Cảm Biến Đầu Vào (AI / DI):</label><br/>
+            <select id="newRungInput" style="width:100%;margin-top:4px">
+              <option value="nh3">IW66 · NH3 Độc tố (mg/L)</option>
+              <option value="ph">IW64 · Độ pH bể cá</option>
+              <option value="o2">IW68 · DO Oxy hòa tan (mg/L)</option>
+              <option value="moisture">IW72 · Độ ẩm 6 luống rau (%)</option>
+              <option value="dirt">IW74 · Độ bẩn bông lọc (%)</option>
+              <option value="solar">IW76 · Công suất Solar (kW)</option>
+              <option value="feedTimer">T0 · Chu kỳ cho cá ăn (giây)</option>
+            </select>
+          </div>
+          <div>
+            <label class="c-dim">2. Phép So Sánh & Ngưỡng (Setpoint):</label><br/>
+            <div style="display:flex;gap:6px;margin-top:4px">
+              <select id="newRungOp" style="width:42%">
+                <option value=">=">&gt;= (Lớn bằng)</option>
+                <option value="<=">&lt;= (Nhỏ bằng)</option>
+              </select>
+              <input type="number" id="newRungSp" step="0.01" value="0.04" style="width:58%" />
+            </div>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:10px">
+          <div>
+            <label class="c-dim">3. Timer Trễ / Giữ (TON giây):</label><br/>
+            <input type="number" id="newRungTimer" min="0" max="15" step="1" value="2" style="width:100%;margin-top:4px" />
+          </div>
+          <div>
+            <label class="c-dim">4. Ngõ Ra Điều Khiển (Coil Q0.x):</label><br/>
+            <select id="newRungCoil" style="width:100%;margin-top:4px">
+              <option value="Q0.0">Q0.0 · Bơm tuần hoàn (Pump)</option>
+              <option value="Q0.1">Q0.1 · Bơm vi sinh (Bio Doser)</option>
+              <option value="Q0.2">Q0.2 · Bơm đệm pH (pH Doser)</option>
+              <option value="Q0.3">Q0.3 · Máy sục khí (Aerator)</option>
+              <option value="Q0.4">Q0.4 · Máy cho ăn (Feeder)</option>
+              <option value="Q0.5">Q0.5 · Van tưới rau (Solenoid)</option>
+              <option value="Q0.6">Q0.6 · Đèn quang hợp (Grow LED)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button class="btn" onclick="closeModals()">Hủy</button>
+        <button class="btn btn-emerald" onclick="confirmAddRung()">✓ Thêm Rung & Nạp PLC</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MODAL: FAULT SIMULATOR ================= -->
+<div id="modalFaults" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal-card" style="width:min(620px, 95vw)">
+    <div class="modal-head">
+      <h2>⚡ Giả Lập Sự Cố Hệ Thống (Kiểm Thử Chương Trình PLC)</h2>
+      <button class="close-btn" onclick="closeModals()">✕</button>
+    </div>
+    <p class="c-dim" style="font-size:12px;margin-bottom:10px;line-height:1.45">
+      Tạo tình huống thực tế để kiểm tra xem các Rung Ladder của bạn có tự động đóng cuộn dây <b>Q0.x</b> xử lý kịp thời hay không!
+    </p>
+    <div class="grid-2">
+      <button class="card btn" style="flex-direction:column;align-items:flex-start;text-align:left;padding:12px" onclick="injectFault('nh3_spike')">
+        <b class="c-coral">☣ Tăng đột biến NH3 (0.095 mg/L)</b>
+        <span class="c-dim" style="font-size:11px;white-space:normal">Kiểm tra Rung 1 tự bật Q0.1 Bio Doser xử lý độc tố nước.</span>
+      </button>
+      <button class="card btn" style="flex-direction:column;align-items:flex-start;text-align:left;padding:12px" onclick="injectFault('drought')">
+        <b class="c-amber">🌵 Hạn hán 6 luống rau (Độ ẩm tụt 28%)</b>
+        <span class="c-dim" style="font-size:11px;white-space:normal">Kiểm tra Rung 2 + Timer TON mở Q0.5 Solenoid Valve tưới tự động.</span>
+      </button>
+      <button class="card btn" style="flex-direction:column;align-items:flex-start;text-align:left;padding:12px" onclick="injectFault('low_o2')">
+        <b class="c-cyan">🫧 Tụt Oxy hòa tan (DO xuống 4.6 mg/L)</b>
+        <span class="c-dim" style="font-size:11px;white-space:normal">Kiểm tra Rung 3 tự kích hoạt Q0.3 Aerator sục khí cứu cá.</span>
+      </button>
+      <button class="card btn" style="flex-direction:column;align-items:flex-start;text-align:left;padding:12px" onclick="injectFault('acid_ph')">
+        <b class="c-amber">🧪 Nước bể nhiễm axit (pH tụt 6.25)</b>
+        <span class="c-dim" style="font-size:11px;white-space:normal">Kiểm tra Rung 4 tự kích hoạt Q0.2 pH Doser cân bằng pH.</span>
+      </button>
+      <button class="card btn" style="flex-direction:column;align-items:flex-start;text-align:left;padding:12px" onclick="injectFault('filter_clog')">
+        <b class="c-coral">🧽 Tắc nghẽn ngăn lọc thô (Bẩn 88%)</b>
+        <span class="c-dim" style="font-size:11px;white-space:normal">Bật cảm biến I0.3 Filter Clog SW & phát cảnh báo bảo trì.</span>
+      </button>
+      <button class="card btn" style="flex-direction:column;align-items:flex-start;text-align:left;padding:12px" onclick="injectFault('night_drop')">
+        <b class="c-cyan">🌙 Chuyển đêm mất nắng (Solar 0.00 kW)</b>
+        <span class="c-dim" style="font-size:11px;white-space:normal">Chạy bằng ắc quy & kiểm tra Rung 5 tự bật Q0.6 Đèn LED trồng cây.</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MODAL: PLC COMMISSIONING MISSIONS ================= -->
+<div id="modalMissions" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal-card" style="width:min(680px, 95vw)">
+    <div class="modal-head">
+      <h2>🎯 Nhiệm Vụ Vận Hành Kỹ Sư PLC (Commissioning Tasks)</h2>
+      <button class="close-btn" onclick="closeModals()">✕</button>
+    </div>
+    <div id="missionsList" style="display:flex;flex-direction:column;gap:9px"></div>
+  </div>
+</div>
+
+<!-- ================= MODAL: BILINGUAL EN/JP AUTOMATION VOCABULARY ================= -->
+<div id="modalVocab" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>📚 Từ Vựng Kỹ Thuật Tự Động Hóa PLC · SCADA (EN / JP)</h2>
+      <button class="close-btn" onclick="closeModals()">✕</button>
+    </div>
+    <div id="vocabQuizBox" class="card" style="margin-bottom:10px;border-color:rgba(34,211,238,0.4);background:rgba(34,211,238,0.06)"></div>
+    <div id="vocabGrid" class="grid-2"></div>
+  </div>
+</div>
+
+<!-- ================= MODAL: HƯỚNG DẪN CÁCH CHƠI PLC ================= -->
+<div id="modalHelp" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal-card" style="width:min(650px, 95vw)">
+    <div class="modal-head">
+      <h2>❓ Cách Chơi & Nguyên Lý Tự Động Hóa PLC</h2>
+      <button class="close-btn" onclick="closeModals()">✕</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:9px;font-size:12px;line-height:1.55">
+      <div class="card" style="border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.07)">
+        <b class="c-emerald">1. Tại sao để AUTO mà máy chưa chạy ngay?</b><br/>
+        Trong công nghiệp, chế độ <b>AUTO</b> có nghĩa là <i>"giao quyền bật/tắt cho PLC"</i>. Máy sẽ <b>ngủ chờ (⏳ CHỜ NGƯỠNG)</b> khi bể cá/vườn rau đang đẹp, và <b>chỉ tự bật (⚡ ĐANG CHẠY TỰ ĐỘNG)</b> đúng lúc cảm biến chạm ngưỡng <b>Setpoint</b> (VD: Độ ẩm tụt xuống <code>&lt;= 52%</code> thì Van tưới <code>Q0.5</code> mới tự mở, tưới lên đủ <code>78%</code> rồi tự ngắt!).
+      </div>
+      <div class="card">
+        <b class="c-cyan">2. 4 điều kiện để một thiết bị tự động chạy được:</b>
+        <ul style="margin-left:18px;margin-top:4px;color:var(--dim)">
+          <li>Khóa phần cứng CPU đang ở <b class="c-emerald">▶ RUN</b> (không phải STOP).</li>
+          <li>Nút đỏ <b class="c-coral">🛑 E-STOP</b> không bị nhấn (đèn ERR tắt).</li>
+          <li>Công tắc thiết bị ở tab <b>🎛 Tủ HMI</b> đang ở <b class="c-emerald">AUTO</b> (nếu muốn ép chạy ngay bất chấp cảm biến thì gạt sang <b class="c-amber">MAN</b>).</li>
+          <li>Cảm biến thực tế chạm đúng điều kiện <b>Setpoint</b> trong <b>⚡ Ladder Logic</b>.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <b class="c-amber">3. Thử ngay trong 5 giây để thấy hệ thống tự chạy:</b>
+        <ul style="margin-left:18px;margin-top:4px;color:var(--dim)">
+          <li><b>Cách A:</b> Bấm nút <b class="c-amber">⏩ Tốc độ: 5x / 15x</b> trên thanh trên để tua nhanh chu kỳ tự nhiên — bạn sẽ thấy Van tưới, Máy cho ăn, Bơm vi sinh, Sục khí tự luân phiên bật/tắt!</li>
+          <li><b>Cách B:</b> Bấm nút <b class="c-coral">⚡ Giả Lập Sự Cố</b> (VD: Hạn hán, Tăng NH3, Tụt O2) để kiểm tra PLC tự cứu hệ thống.</li>
+          <li><b>Cách C:</b> Chỉnh nút <b>− / + Setpoint</b> ngay trong từng Rung Ladder (VD: nâng ngưỡng Độ ẩm từ <code>52%</code> lên <code>75%</code>) là Van tưới <code>Q0.5</code> sẽ kích hoạt ngay lập tức!</li>
+        </ul>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button class="btn btn-amber" onclick="setSimSpeed(5);closeModals()">⏩ Bật tua 5x xem ngay!</button>
+        <button class="btn btn-emerald" onclick="closeModals()">✓ Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  /* Safe polyfill for CanvasRenderingContext2D.roundRect on older Safari/iPad WebViews */
+  if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+      const rr = Math.min(typeof r === 'number' ? r : (Array.isArray(r) ? r[0] : 0), Math.abs(w) / 2, Math.abs(h) / 2);
+      this.moveTo(x + rr, y);
+      this.arcTo(x + w, y, x + w, y + h, rr);
+      this.arcTo(x + w, y + h, x, y + h, rr);
+      this.arcTo(x, y + h, x, y, rr);
+      this.arcTo(x, y, x + w, y, rr);
+      this.closePath();
+      return this;
+    };
+  }
+
+  /* ==================== 1. AUDIO & SPEECH SYNTHESIS ==================== */
+  const SFX = {
+    ctx: null,
+    enabled: true,
+    ensure() {
+      if (!this.enabled) return null;
+      try {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        return this.ctx;
+      } catch (e) { return null; }
+    },
+    tone(freq, type, dur, vol, endFreq) {
+      const c = this.ensure();
+      if (!c) return;
+      try {
+        const now = c.currentTime;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+        gain.gain.setValueAtTime(vol || 0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain); gain.connect(c.destination);
+        osc.start(now); osc.stop(now + dur);
+      } catch (e) {}
+    },
+    relay()   { this.tone(920, 'square', 0.035, 0.035, 480); },
+    click()   { this.tone(620, 'triangle', 0.04, 0.04, 420); },
+    alarm()   { this.tone(440, 'sawtooth', 0.14, 0.05, 320); },
+    success() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => this.tone(f, 'triangle', 0.14, 0.055), i * 65)); }
+  };
+
+  function speak(text, lang) {
+    try {
+      if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = lang || 'en-US';
+      u.rate = 0.92;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  window.speak = speak;
+
+  /* ==================== 2. GLOSSARY & TECHNICAL DICTIONARY (EN / JP) ==================== */
+  const VOCAB = [
+    { key: 'PLC', en: 'Programmable Logic Controller', jp: 'シーケンサ (PLC)', jpSpeak: 'シーケンサ', vi: 'Bộ điều khiển logic lập trình công nghiệp' },
+    { key: 'Ladder Logic', en: 'Ladder Diagram (LD)', jp: 'ラダー図 (ラダーず)', jpSpeak: 'ラダーず', vi: 'Ngôn ngữ lập trình sơ đồ thang theo thanh nguồn' },
+    { key: 'Solenoid Valve', en: 'Solenoid Valve', jp: '電磁弁 (でんじべん)', jpSpeak: 'でんじべん', vi: 'Van điện từ đóng/mở dòng nước tưới bằng tín hiệu điện' },
+    { key: 'Dosing Pump', en: 'Dosing Pump', jp: '定量ポンプ (ていりょうポンプ)', jpSpeak: 'ていりょうポンプ', vi: 'Bơm định lượng châm vi sinh hoặc dung dịch pH chính xác' },
+    { key: 'Setpoint', en: 'Setpoint (SP)', jp: '設定値 (せっていち)', jpSpeak: 'せっていち', vi: 'Giá trị ngưỡng cài đặt mục tiêu cho vòng điều khiển' },
+    { key: 'Emergency Stop', en: 'Emergency Stop (E-STOP)', jp: '非常停止 (ひじょうていし)', jpSpeak: 'ひじょうていし', vi: 'Nút dừng khẩn cấp ngắt an toàn toàn bộ ngõ ra Q' },
+    { key: 'Overflow Filter', en: 'Sump / Overflow Filter', jp: 'オーバーフローろ過槽', jpSpeak: 'オーバーフローろかそう', vi: 'Bể lọc tràn 4 ngăn (cơ học, vi sinh, khử độc, bơm)' },
+    { key: 'Timer TON', en: 'On-Delay Timer (TON)', jp: 'オンディレイタイマ', jpSpeak: 'オンディレイタイマ', vi: 'Bộ định thời trễ đóng giúp tránh đóng cắt thiết bị liên tục' }
+  ];
+
+  const ACTUATORS = [
+    { addr: 'Q0.0', key: 'pump',   name: 'Bơm tuần hoàn (Circulation Pump)', jp: '循環ポンプ', kw: 0.06, mode: 'AUTO', out: false },
+    { addr: 'Q0.1', key: 'bio',    name: 'Bơm vi sinh (Bio Dosing Pump)',    jp: 'バクテリア定量ポンプ', kw: 0.03, mode: 'AUTO', out: false },
+    { addr: 'Q0.2', key: 'phDose', name: 'Bơm đệm pH (pH Dosing Pump)',      jp: 'pH調整ポンプ', kw: 0.03, mode: 'AUTO', out: false },
+    { addr: 'Q0.3', key: 'air',    name: 'Máy sục khí (O2 Aerator)',         jp: 'エアレーション', kw: 0.04, mode: 'AUTO', out: false },
+    { addr: 'Q0.4', key: 'feeder', name: 'Máy cho cá ăn (Auto Feeder)',      jp: '自動給餌器', kw: 0.02, mode: 'AUTO', out: false },
+    { addr: 'Q0.5', key: 'valve',  name: 'Van điện từ tưới (Solenoid Valve)',jp: '灌水電磁弁', kw: 0.04, mode: 'AUTO', out: false },
+    { addr: 'Q0.6', key: 'led',    name: 'Đèn quang hợp (Solarpunk LED)',    jp: '育成LEDライト', kw: 0.08, mode: 'AUTO', out: false }
+  ];
+
+  const SENSOR_META = {
+    nh3:       { addr: 'IW66', label: 'NH3',       unit: 'mg/L', step: 0.005, min: 0.01, max: 0.15, dec: 3 },
+    ph:        { addr: 'IW64', label: 'pH',        unit: '',     step: 0.1,   min: 6.0,  max: 8.2,  dec: 2 },
+    o2:        { addr: 'IW68', label: 'DO (O2)',   unit: 'mg/L', step: 0.2,   min: 4.5,  max: 8.5,  dec: 1 },
+    moisture:  { addr: 'IW72', label: 'Độ ẩm',     unit: '%',    step: 5,     min: 20,   max: 90,   dec: 0 },
+    dirt:      { addr: 'IW74', label: 'Bẩn lọc',   unit: '%',    step: 5,     min: 20,   max: 95,   dec: 0 },
+    solar:     { addr: 'IW76', label: 'Solar',     unit: 'kW',   step: 0.02,  min: 0.0,  max: 0.30, dec: 2 },
+    feedTimer: { addr: 'T0',   label: 'Chu kỳ ăn', unit: 's',    step: 5,     min: 10,   max: 60,   dec: 0 }
+  };
+
+  /* ==================== 3. PLC STATE, LADDER RUNGS & PROCESS PHYSICS ==================== */
+  const state = {
+    money: 320,
+    hour: 10.25,
+    simSpeed: 1,
+    feederCycleTimer: 13,
+    isNight: false,
+    cpuMode: 'RUN',       // 'RUN' | 'STOP'
+    eStop: false,         // I0.0 (NC safety contact breaks when true)
+    faultLatch: false,
+    dirtyProgram: false,
+
+    solarKw: 0.24,
+    batteryPct: 86,
+    loadKw: 0.06,
+
+    // Real-Time Aquaponics Process State (starting close to active thresholds so user sees PLC work quickly)
+    tank: {
+      ph: 6.95,
+      nh3: 0.028,
+      o2: 7.4,
+      temp: 26.2,
+      filterDirt: 22,
+      levelOk: true,
+      feederPulse: 0,
+      fishX: 0.55,
+      fishDir: 1
+    },
+    beds: [
+      { id: 'B1', name: 'Cải xanh', color: '#4ade80', moisture: 64 },
+      { id: 'B2', name: 'Ngô ngọt', color: '#facc15', moisture: 61 },
+      { id: 'B3', name: 'Khoai tím', color: '#a78bfa', moisture: 58 },
+      { id: 'B4', name: 'Thảo mộc', color: '#f472b6', moisture: 55 },
+      { id: 'B5', name: 'Cải xanh', color: '#4ade80', moisture: 53 },
+      { id: 'B6', name: 'Ngô ngọt', color: '#facc15', moisture: 50 }
+    ],
+
+    // Trend Chart History & Selected Metric ('o2' | 'nh3' | 'ph' | 'moisture')
+    trendMetric: 'o2',
+    trendHistory: {
+      o2: new Array(45).fill(7.4),
+      nh3: new Array(45).fill(0.028),
+      ph: new Array(45).fill(6.95),
+      moisture: new Array(45).fill(57)
+    },
+    trendAccum: 0,
+
+    // Editable Industrial Ladder Logic Rungs (OB1) with Hysteresis Recovery
+    rungs: [
+      {
+        id: 'R1', title: 'Tuần hoàn lọc liên tục (Main Circulation)',
+        enabled: true, input: 'dirt', op: '<=', sp: 95, hyst: 0,
+        interlock: 'I0.0', interlockNC: true,
+        timerPt: 0, timerEt: 0, coil: 'Q0.0',
+        condOk: false, latched: false, energized: false
+      },
+      {
+        id: 'R2', title: 'Tự động châm Vi Sinh khi NH3 cao (Hạ về <=0.018)',
+        enabled: true, input: 'nh3', op: '>=', sp: 0.040, hyst: 0.022,
+        interlock: 'I0.0', interlockNC: true,
+        timerPt: 1.5, timerEt: 0, coil: 'Q0.1',
+        condOk: false, latched: false, energized: false
+      },
+      {
+        id: 'R3', title: 'Mở Van Điện Từ tưới 6 luống rau (Đủ 78% tự ngắt)',
+        enabled: true, input: 'moisture', op: '<=', sp: 52, hyst: 26,
+        interlock: 'I0.0', interlockNC: true,
+        timerPt: 1.5, timerEt: 0, coil: 'Q0.5',
+        condOk: false, latched: false, energized: false
+      },
+      {
+        id: 'R4', title: 'Bật sục khí khi Oxy thấp (Đủ 7.9 mg/L tự ngắt)',
+        enabled: true, input: 'o2', op: '<=', sp: 6.4, hyst: 1.5,
+        interlock: 'I0.0', interlockNC: true,
+        timerPt: 1.0, timerEt: 0, coil: 'Q0.3',
+        condOk: false, latched: false, energized: false
+      },
+      {
+        id: 'R5', title: 'Tự động đệm pH khi nước axit (Đủ 7.15 tự ngắt)',
+        enabled: true, input: 'ph', op: '<=', sp: 6.75, hyst: 0.40,
+        interlock: 'I0.0', interlockNC: true,
+        timerPt: 1.0, timerEt: 0, coil: 'Q0.2',
+        condOk: false, latched: false, energized: false
+      },
+      {
+        id: 'R6', title: 'Bật đèn quang hợp LED khi Solar yếu (Ban đêm)',
+        enabled: true, input: 'solar', op: '<=', sp: 0.04, hyst: 0.03,
+        interlock: 'I0.0', interlockNC: true,
+        timerPt: 1.0, timerEt: 0, coil: 'Q0.6',
+        condOk: false, latched: false, energized: false
+      },
+      {
+        id: 'R7', title: 'Máy cho cá ăn định kỳ theo chu kỳ Timer T0',
+        enabled: true, input: 'feedTimer', op: '>=', sp: 20, hyst: 0,
+        interlock: 'I0.0', interlockNC: true,
+        timerPt: 0, timerEt: 0, coil: 'Q0.4',
+        condOk: false, latched: false, energized: false
+      }
+    ],
+
+    // Commissioning Missions
+    missions: [
+      { id: 'm1', title: 'Xử lý sự cố NH3 bằng PLC', desc: 'Bấm "Giả Lập Sự Cố → Tăng đột biến NH3", để Q0.1 (AUTO) tự chạy đưa NH3 về dưới 0.035 mg/L.', reward: 60, armed: false, done: false },
+      { id: 'm2', title: 'Tự động tưới 6 luống rau khi hạn hán', desc: 'Giả lập "Hạn hán 6 luống rau", để Rung R3 & Van điện từ Q0.5 tự tưới đưa độ ẩm TB >= 65%.', reward: 60, armed: false, done: false },
+      { id: 'm3', title: 'Kiểm định an toàn E-STOP', desc: 'Nhấn nút đỏ E-STOP để ngắt khẩn cấp toàn bộ ngõ ra Q, sau đó nhả E-STOP và bấm Reset Fault.', reward: 50, armed: false, done: false },
+      { id: 'm4', title: 'Lập trình & Nạp Ladder Logic mới', desc: 'Chỉnh Setpoint hoặc bấm "➕ Thêm Rung", rồi bấm "⬇ Nạp xuống PLC" (Download to PLC).', reward: 80, armed: false, done: false }
+    ],
+
+    logs: []
+  };
+
+  function getAvgMoisture() {
+    return state.beds.reduce((s, b) => s + b.moisture, 0) / state.beds.length;
+  }
+
+  function getSensorVal(key) {
+    if (key === 'nh3') return state.tank.nh3;
+    if (key === 'ph') return state.tank.ph;
+    if (key === 'o2') return state.tank.o2;
+    if (key === 'moisture') return getAvgMoisture();
+    if (key === 'dirt') return state.tank.filterDirt;
+    if (key === 'solar') return state.solarKw;
+    if (key === 'feedTimer') return state.feederCycleTimer;
+    return 0;
+  }
+
+  function getActuator(addr) {
+    return ACTUATORS.find(a => a.addr === addr);
+  }
+
+  /* ==================== 4. TOAST & DIAGNOSTIC LOGS (CLICKABLE EN TERMS) ==================== */
+  let toastTimer = null;
+  function showToast(msg, dur) {
+    const el = document.getElementById('toastBanner');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), dur || 2600);
+  }
+
+  function addLog(level, htmlMsg) {
+    const hh = String(Math.floor(state.hour)).padStart(2, '0');
+    const mm = String(Math.floor((state.hour % 1) * 60)).padStart(2, '0');
+    state.logs.unshift({ time: `${hh}:${mm}`, level, html: htmlMsg });
+    if (state.logs.length > 35) state.logs.pop();
+    renderAlarmLogs();
+  }
+
+  window.lookupTerm = function(key) {
+    const item = VOCAB.find(v => v.key === key);
+    if (!item) return;
+    speak(item.en, 'en-US');
+    showToast(`📘 ${item.en} | 🇯🇵 ${item.jp} — ${item.vi}`, 3800);
+  };
+
+  /* ==================== 5. PLC SCAN CYCLE & PROCESS PHYSICS ==================== */
+  const prevQ = {};
+
+  function runPlcScanCycle(dt) {
+    const simDt = dt * state.simSpeed;
+
+    // 1. Evaluate all Ladder Rungs (OB1) with Realistic Hysteresis (Deadband)
+    const coilRequested = {};
+    ACTUATORS.forEach(a => { coilRequested[a.addr] = false; });
+
+    const cpuRunning = state.cpuMode === 'RUN' && !state.eStop && !state.faultLatch;
+
+    if (cpuRunning) {
+      state.feederCycleTimer += simDt;
+    }
+
+    state.rungs.forEach(r => {
+      const val = getSensorVal(r.input);
+      const hyst = r.hyst || 0;
+      const safetyOk = r.interlockNC ? !state.eStop : state.eStop;
+
+      if (!cpuRunning || !r.enabled || !safetyOk) {
+        r.condOk = false;
+        r.latched = false;
+        r.timerEt = 0;
+        r.energized = false;
+        return;
+      }
+
+      if (r.input === 'feedTimer') {
+        const triggerOk = r.op === '>=' ? (val >= r.sp) : (val <= r.sp);
+        if (triggerOk && state.tank.feederPulse <= 0) {
+          state.tank.feederPulse = 2.6;
+          state.feederCycleTimer = 0;
+          addLog('OK', `PLC Auto-Feeder (T0 >= ${r.sp}s): Activated Q0.4 for 2.6s.`);
+        }
+        r.condOk = state.tank.feederPulse > 0;
+        r.energized = state.tank.feederPulse > 0;
+        if (r.energized) coilRequested[r.coil] = true;
+        return;
+      }
+
+      // Hysteresis check: turns ON at Setpoint, stays latched until recovered by `hyst`
+      const startOk = r.op === '>=' ? (val >= r.sp) : (val <= r.sp);
+      const keepOk = r.latched && (r.op === '>=' ? (val > r.sp - hyst) : (val < r.sp + hyst));
+      r.condOk = startOk || keepOk;
+
+      if (r.condOk) {
+        r.timerEt = Math.min(r.timerPt, r.timerEt + simDt);
+      } else {
+        r.timerEt = Math.max(0, r.timerEt - simDt * 2.5);
+        r.latched = false;
+      }
+
+      r.energized = r.condOk && (r.timerPt <= 0 || r.timerEt >= r.timerPt);
+      if (r.energized) {
+        r.latched = true;
+        coilRequested[r.coil] = true;
+      }
+    });
+
+    // 2. Drive Digital Outputs Q0.0..Q0.6 according to OFF / MAN / AUTO + E-STOP
+    let totalKw = 0.015; // PLC CPU idle draw
+    ACTUATORS.forEach(a => {
+      let nextOut = false;
+      if (state.eStop) {
+        nextOut = false;
+      } else if (a.mode === 'OFF') {
+        nextOut = false;
+      } else if (a.mode === 'MAN') {
+        nextOut = true;
+      } else if (a.mode === 'AUTO') {
+        nextOut = !!coilRequested[a.addr];
+      }
+      // Manual feeder pulse override
+      if (a.addr === 'Q0.4' && state.tank.feederPulse > 0 && !state.eStop && a.mode !== 'OFF') {
+        nextOut = true;
+      }
+      if (prevQ[a.addr] !== undefined && prevQ[a.addr] !== nextOut) {
+        SFX.relay();
+      }
+      prevQ[a.addr] = nextOut;
+      a.out = nextOut;
+      if (a.out) totalKw += a.kw;
+    });
+    state.loadKw = totalKw;
+
+    // 3. Solar Generation & Battery Storage
+    state.hour = (state.hour + simDt * 0.08) % 24;
+    const sunElev = state.isNight ? 0 : Math.max(0, Math.sin(((state.hour - 6) / 12) * Math.PI));
+    state.solarKw = state.isNight ? 0.00 : Number((0.06 + sunElev * 0.24).toFixed(2));
+    const netKw = state.solarKw - state.loadKw;
+    state.batteryPct = Math.max(5, Math.min(100, state.batteryPct + netKw * simDt * 1.4));
+
+    // 4. Aquaponics Process Physics (lively natural cycles so PLC triggers visibly!)
+    const qPump   = getActuator('Q0.0').out;
+    const qBio    = getActuator('Q0.1').out;
+    const qPh     = getActuator('Q0.2').out;
+    const qAir    = getActuator('Q0.3').out;
+    const qFeeder = getActuator('Q0.4').out;
+    const qValve  = getActuator('Q0.5').out;
+
+    if (state.tank.feederPulse > 0) state.tank.feederPulse = Math.max(0, state.tank.feederPulse - dt);
+
+    // Filter dirt increases slowly when pump runs
+    if (qPump) state.tank.filterDirt = Math.min(100, state.tank.filterDirt + simDt * 0.22);
+    const filterEff = Math.max(0.2, 1 - state.tank.filterDirt / 125);
+
+    // NH3 dynamics: organic fish waste slowly builds up until Q0.1 Bio Doser knocks it down
+    let nh3Delta = 0.0017 * simDt;
+    if (qFeeder) nh3Delta += 0.0030 * simDt;
+    if (qPump)   nh3Delta -= 0.0009 * filterEff * simDt;
+    if (qBio)    nh3Delta -= 0.0095 * simDt;
+    if (qValve)  nh3Delta -= 0.0014 * simDt;
+    state.tank.nh3 = Math.max(0.008, Math.min(0.18, state.tank.nh3 + nh3Delta));
+
+    // pH dynamics: slowly drifts acidic until Q0.2 pH Doser restores it
+    let phDelta = -0.012 * simDt;
+    if (qPh) phDelta += 0.14 * simDt;
+    state.tank.ph = Math.max(5.8, Math.min(8.3, state.tank.ph + phDelta));
+
+    // DO (O2) dynamics: fish consume O2 until Q0.3 Aerator boosts it back up
+    let o2Delta = -0.10 * simDt;
+    if (qPump) o2Delta += 0.045 * filterEff * simDt;
+    if (qAir)  o2Delta += 0.52 * simDt;
+    state.tank.o2 = Math.max(3.6, Math.min(9.0, state.tank.o2 + o2Delta));
+
+    // 6 Hydroponic Beds Moisture: evaporates steadily until Q0.5 Solenoid Valve waters back to ~78%
+    state.beds.forEach((b, idx) => {
+      const evap = (state.isNight ? 0.35 : 0.95) + idx * 0.08;
+      if (qValve && qPump) {
+        b.moisture = Math.min(96, b.moisture + (5.2 - idx * 0.15) * simDt);
+      } else {
+        b.moisture = Math.max(15, b.moisture - evap * simDt);
+      }
+    });
+
+    // Animated Fish in P&ID Fish Tank
+    state.tank.fishX += state.tank.fishDir * dt * 0.16;
+    if (state.tank.fishX > 0.84) state.tank.fishDir = -1;
+    if (state.tank.fishX < 0.18) state.tank.fishDir = 1;
+
+    // Trend Chart Sampling
+    state.trendAccum += dt;
+    if (state.trendAccum >= 0.35) {
+      state.trendAccum = 0;
+      const pushVal = (arr, v) => { arr.push(v); if (arr.length > 45) arr.shift(); };
+      pushVal(state.trendHistory.o2, state.tank.o2);
+      pushVal(state.trendHistory.nh3, state.tank.nh3);
+      pushVal(state.trendHistory.ph, state.tank.ph);
+      pushVal(state.trendHistory.moisture, getAvgMoisture());
+    }
+
+    // Check PLC Commissioning Missions
+    checkMissions();
+  }
+
+  function checkMissions() {
+    const m1 = state.missions[0];
+    if (m1.armed && !m1.done && state.tank.nh3 < 0.035) completeMission(m1);
+
+    const m2 = state.missions[1];
+    if (m2.armed && !m2.done && getAvgMoisture() >= 65) completeMission(m2);
+  }
+
+  function completeMission(m) {
+    if (m.done) return;
+    m.done = true;
+    state.money += m.reward;
+    SFX.success();
+    showToast(`🏆 Hoàn thành nhiệm vụ PLC: "${m.title}" (+${m.reward}k)!`, 3600);
+    addLog('OK', `MISSION COMPLETE: ${m.title} (+${m.reward}k)`);
+    pushSharedHub(true);
+    syncTopHud();
+    if (document.getElementById('modalMissions').classList.contains('open')) renderMissionsModal();
+  }
+
+  /* ==================== 6. LIVE INTERACTIVE P&ID CANVAS (MATCHING REFERENCE STYLE) ==================== */
+  const pidCanvas = document.getElementById('pidCanvas');
+  const pctx = pidCanvas.getContext('2d');
+  let PW = 640, PH = 440, DPR = Math.min(window.devicePixelRatio || 1, 2);
+  let pidHitboxes = [];
+
+  function resizePidCanvas() {
+    const rect = pidCanvas.parentElement.getBoundingClientRect();
+    PW = Math.max(2, Math.floor(rect.width));
+    PH = Math.max(2, Math.floor(rect.height));
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    pidCanvas.width = Math.floor(PW * DPR);
+    pidCanvas.height = Math.floor(PH * DPR);
+    pctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resizePidCanvas);
+
+  function drawDashedSignal(g, pts, energized, t, colorHot) {
+    g.save();
+    g.strokeStyle = energized ? (colorHot || '#10b981') : 'rgba(148, 163, 184, 0.34)';
+    g.lineWidth = energized ? 2.0 : 1.3;
+    g.setLineDash([6, 5]);
+    g.lineDashOffset = energized ? -t * 28 : 0;
+    g.beginPath();
+    pts.forEach(([x, y], i) => { if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); });
+    g.stroke();
+    g.restore();
+  }
+
+  function drawPipeFlow(g, pts, flowing, t, col) {
+    g.save();
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.strokeStyle = flowing ? (col || '#155e75') : '#16333f';
+    g.lineWidth = 8;
+    g.beginPath();
+    pts.forEach(([x, y], i) => { if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); });
+    g.stroke();
+
+    if (flowing) {
+      g.strokeStyle = '#67e8f9';
+      g.lineWidth = 2.4;
+      g.setLineDash([7, 11]);
+      g.lineDashOffset = -t * 36;
+      g.beginPath();
+      pts.forEach(([x, y], i) => { if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); });
+      g.stroke();
+    }
+    g.restore();
+  }
+
+  function renderPid(t) {
+    if (PW < 20 || PH < 20) return;
+    const g = pctx;
+    pidHitboxes = [];
+
+    // 1. Dark Blueprint Grid Background
+    g.fillStyle = '#06151a';
+    g.fillRect(0, 0, PW, PH);
+    g.strokeStyle = 'rgba(34, 211, 238, 0.055)';
+    g.lineWidth = 1;
+    const gridSz = 26;
+    for (let x = 0; x < PW; x += gridSz) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, PH); g.stroke(); }
+    for (let y = 0; y < PH; y += gridSz) { g.beginPath(); g.moveTo(0, y); g.lineTo(PW, y); g.stroke(); }
+
+    const qPump   = getActuator('Q0.0').out;
+    const qBio    = getActuator('Q0.1').out;
+    const qPh     = getActuator('Q0.2').out;
+    const qAir    = getActuator('Q0.3').out;
+    const qFeeder = getActuator('Q0.4').out;
+    const qValve  = getActuator('Q0.5').out;
+    const qLed    = getActuator('Q0.6').out;
+
+    // Normalized Anchor Coordinates matching the clean P&ID layout
+    const solX = PW * 0.055, solY = PH * 0.14, solW = PW * 0.16, solH = PH * 0.08;
+    const plcX = PW * 0.36,  plcY = PH * 0.08, plcW = PW * 0.27, plcH = PH * 0.19;
+    const feedX = PW * 0.21, feedY = PH * 0.27;
+    const tankX = PW * 0.055, tankY = PH * 0.35, tankW = PW * 0.25, tankH = PH * 0.26;
+    const fltX  = PW * 0.055, fltY  = PH * 0.68, fltW  = PW * 0.25, fltH  = PH * 0.19;
+    const dosX  = PW * 0.16,  dosY  = PH * 0.90, dosW  = PW * 0.13, dosH  = PH * 0.07;
+    const pumpX = PW * 0.37,  pumpY = fltY + fltH * 0.56;
+    const valvX = PW * 0.48,  valvY = pumpY;
+    const bedBoxX = PW * 0.65, bedBoxY = PH * 0.30, bedBoxW = PW * 0.32, bedBoxH = PH * 0.36;
+    const trX = PW * 0.65, trY = PH * 0.71, trW = PW * 0.32, trH = PH * 0.25;
+
+    // 2. Main Water Pipes & Flow Animation
+    drawPipeFlow(g, [[tankX + tankW * 0.14, tankY + tankH], [tankX + tankW * 0.14, fltY]], qPump, t);
+    drawPipeFlow(g, [[dosX + dosW * 0.5, dosY], [dosX + dosW * 0.5, fltY + fltH]], qBio || qPh, t, '#92400e');
+    drawPipeFlow(g, [[fltX + fltW, pumpY], [valvX, valvY]], qPump, t);
+    drawPipeFlow(g, [
+      [valvX, valvY],
+      [bedBoxX - 18, valvY],
+      [bedBoxX - 18, bedBoxY + 18],
+      [bedBoxX + bedBoxW - 14, bedBoxY + 18]
+    ], qPump && qValve, t);
+
+    // 3. PLC Control Dashed Signal Wires
+    drawDashedSignal(g, [[solX + solW, solY + solH * 0.5], [plcX, solY + solH * 0.5]], state.solarKw > 0.01, t, '#f59e0b');
+    drawDashedSignal(g, [[plcX + 14, plcY + plcH], [plcX + 14, feedY + 12], [feedX + 22, feedY + 12]], qFeeder, t);
+    drawDashedSignal(g, [[plcX + 26, plcY + plcH], [plcX + 26, pumpY - 22]], qPump, t);
+    drawDashedSignal(g, [[plcX + 64, plcY + plcH], [plcX + 64, dosY + dosH * 0.5], [dosX + dosW, dosY + dosH * 0.5]], qBio || qPh, t, '#f59e0b');
+    drawDashedSignal(g, [[valvX, plcY + plcH], [valvX, valvY - 16]], qValve, t, '#22d3ee');
+
+    // 4. Sun & Solar Panel Array
+    const sunX = solX + solW * 0.96, sunY = solY - 14;
+    if (!state.isNight) {
+      g.fillStyle = '#fbbf24';
+      g.beginPath(); g.arc(sunX, sunY, 10, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#fbbf24';
+      g.lineWidth = 1.6;
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + t * 0.4;
+        g.beginPath();
+        g.moveTo(sunX + Math.cos(a) * 14, sunY + Math.sin(a) * 14);
+        g.lineTo(sunX + Math.cos(a) * 20, sunY + Math.sin(a) * 20);
+        g.stroke();
+      }
+    } else {
+      g.fillStyle = '#94a3b8';
+      g.beginPath(); g.arc(sunX, sunY, 9, 0.3, Math.PI * 1.8); g.fill();
+    }
+
+    g.save();
+    g.strokeStyle = '#22d3ee';
+    g.fillStyle = '#0c3342';
+    g.lineWidth = 1.8;
+    g.beginPath();
+    g.moveTo(solX + 16, solY);
+    g.lineTo(solX + solW, solY);
+    g.lineTo(solX + solW - 16, solY + solH);
+    g.lineTo(solX, solY + solH);
+    g.closePath();
+    g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(34, 211, 238, 0.45)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(solX + 8, solY + solH * 0.5); g.lineTo(solX + solW - 8, solY + solH * 0.5);
+    g.moveTo(solX + solW * 0.36, solY); g.lineTo(solX + solW * 0.36 - 12, solY + solH);
+    g.moveTo(solX + solW * 0.68, solY); g.lineTo(solX + solW * 0.68 - 12, solY + solH);
+    g.stroke();
+    g.fillStyle = '#fbbf24';
+    g.font = '700 11.5px Inter, sans-serif';
+    g.fillText(`Solar ${state.solarKw.toFixed(2)} kW · 🔋${Math.round(state.batteryPct)}%`, solX, solY + solH + 17);
+    g.restore();
+    pidHitboxes.push({ x: solX, y: solY - 12, w: solW, h: solH + 30, title: 'Solar Array (IW76)', vocab: 'PLC', info: `Nguồn pin mặt trời Solarpunk: ${state.solarKw.toFixed(2)} kW · Ắc quy: ${Math.round(state.batteryPct)}%` });
+
+    // 5. PLC · SCADA Controller Cabinet
+    g.save();
+    g.fillStyle = '#0b1e26';
+    g.strokeStyle = state.eStop ? '#f43f5e' : '#f59e0b';
+    g.lineWidth = 2;
+    g.beginPath(); g.roundRect(plcX, plcY, plcW, plcH, 12); g.fill(); g.stroke();
+
+    g.fillStyle = '#fbbf24';
+    g.font = '800 12px Inter, sans-serif';
+    g.fillText('PLC · SCADA (CPU-1214C)', plcX + 12, plcY + 20);
+
+    const autoCnt = ACTUATORS.filter(a => a.mode === 'AUTO').length;
+    const manCnt  = ACTUATORS.filter(a => a.mode === 'MAN').length;
+    const offCnt  = ACTUATORS.filter(a => a.mode === 'OFF').length;
+    g.fillStyle = '#061217';
+    g.strokeStyle = 'rgba(34, 211, 238, 0.35)';
+    g.lineWidth = 1;
+    g.beginPath(); g.roundRect(plcX + 10, plcY + 28, plcW * 0.62, plcH - 38, 7); g.fill(); g.stroke();
+    g.fillStyle = '#a7f3d0';
+    g.font = '700 10.5px monospace';
+    g.fillText(`AUTO ${autoCnt} · MAN ${manCnt} · OFF ${offCnt}`, plcX + 16, plcY + 46);
+    g.fillStyle = state.eStop ? '#fda4af' : state.cpuMode === 'RUN' ? '#67e8f9' : '#fcd34d';
+    g.fillText(state.eStop ? 'E-STOP ENGAGED!' : `MODE: ${state.cpuMode} · OB1`, plcX + 16, plcY + 62);
+
+    const ledBaseX = plcX + plcW * 0.72;
+    const ledY = plcY + 43;
+    const leds = [
+      { lbl: 'RUN', on: state.cpuMode === 'RUN' && !state.eStop, col: '#10b981' },
+      { lbl: 'COM', on: Math.sin(t * 14) > 0 && state.cpuMode === 'RUN', col: '#22d3ee' },
+      { lbl: 'ERR', on: state.eStop || state.tank.nh3 > 0.055 || state.tank.o2 < 5.5, col: '#f43f5e' }
+    ];
+    leds.forEach((ld, i) => {
+      const lx = ledBaseX + i * 20;
+      g.fillStyle = ld.on ? ld.col : '#334155';
+      g.beginPath(); g.arc(lx, ledY, 4.5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#94a3b8';
+      g.font = '700 8px monospace';
+      g.textAlign = 'center';
+      g.fillText(ld.lbl, lx, ledY + 15);
+    });
+    g.textAlign = 'left';
+    g.restore();
+    pidHitboxes.push({ x: plcX, y: plcY, w: plcW, h: plcH, title: 'PLC CPU-1214C', vocab: 'PLC', info: `Chế độ ${state.cpuMode} · ${state.rungs.filter(r => r.energized).length}/${state.rungs.length} rung đang có điện.` });
+
+    // 6. Auto Feeder Hopper (Q0.4)
+    g.save();
+    g.fillStyle = qFeeder ? 'rgba(245, 158, 11, 0.35)' : '#1c2420';
+    g.strokeStyle = '#f59e0b';
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.moveTo(feedX - 16, feedY);
+    g.lineTo(feedX + 16, feedY);
+    g.lineTo(feedX + 9, feedY + 20);
+    g.lineTo(feedX - 9, feedY + 20);
+    g.closePath();
+    g.fill(); g.stroke();
+    g.fillStyle = '#fbbf24';
+    g.font = '700 10.5px Inter, sans-serif';
+    g.fillText('Feeder (Q0.4)', feedX - 24, feedY - 6);
+    if (qFeeder) {
+      g.fillStyle = '#fde047';
+      for (let i = 0; i < 4; i++) {
+        const fy = feedY + 22 + ((t * 48 + i * 14) % 36);
+        g.beginPath(); g.arc(feedX + (i - 1.5) * 3, fy, 1.8, 0, Math.PI * 2); g.fill();
+      }
+    }
+    g.restore();
+    pidHitboxes.push({ x: feedX - 20, y: feedY - 12, w: 46, h: 36, title: 'Auto Feeder (Q0.4)', vocab: 'PLC', info: `Máy cho ăn tự động · Trạng thái: ${qFeeder ? 'ĐANG NHẢ MỒI' : 'Chờ'}` });
+
+    // 7. Fish Tank (Bể Cá Cảnh) with Live Water Parameters & Swimming Fish
+    g.save();
+    const tkG = g.createLinearGradient(0, tankY, 0, tankY + tankH);
+    if (state.tank.nh3 > 0.055) {
+      tkG.addColorStop(0, '#2a8576'); tkG.addColorStop(1, '#123d39');
+    } else {
+      tkG.addColorStop(0, '#22b8cf'); tkG.addColorStop(1, '#0c4a6e');
+    }
+    g.fillStyle = tkG;
+    g.strokeStyle = '#67e8f9';
+    g.lineWidth = 2.2;
+    g.beginPath(); g.roundRect(tankX, tankY, tankW, tankH, 10); g.fill(); g.stroke();
+    g.fillStyle = '#a5f3fc';
+    g.font = '700 11.5px Inter, sans-serif';
+    g.fillText('Fish tank (Bể cá)', tankX + 2, tankY - 6);
+
+    g.fillStyle = 'rgba(7, 25, 34, 0.65)';
+    g.beginPath(); g.roundRect(tankX + 8, tankY + 8, 108, 56, 7); g.fill();
+    g.font = '700 10.5px monospace';
+    g.fillStyle = state.tank.ph < 6.6 ? '#fb7185' : '#e0f2fe';
+    g.fillText(`pH  ${state.tank.ph.toFixed(2)}`, tankX + 14, tankY + 24);
+    g.fillStyle = state.tank.nh3 > 0.045 ? '#fb7185' : '#6ee7b7';
+    g.fillText(`NH3 ${state.tank.nh3.toFixed(3)}`, tankX + 14, tankY + 40);
+    g.fillStyle = state.tank.o2 < 6.0 ? '#fb7185' : '#67e8f9';
+    g.fillText(`O2  ${state.tank.o2.toFixed(1)}`, tankX + 14, tankY + 56);
+
+    const fx = tankX + state.tank.fishX * tankW;
+    const fy = tankY + tankH * 0.62 + Math.sin(t * 2.5) * 6;
+    g.save();
+    g.translate(fx, fy);
+    g.scale(state.tank.fishDir, 1);
+    g.fillStyle = '#f8fafc';
+    g.beginPath(); g.ellipse(0, 0, 10, 5.5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ef4444';
+    g.beginPath(); g.arc(4, -2, 3, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#e2e8f0';
+    g.beginPath(); g.moveTo(-9, 0); g.lineTo(-15, -5); g.lineTo(-15, 5); g.closePath(); g.fill();
+    g.restore();
+
+    if (qAir) {
+      g.strokeStyle = 'rgba(224, 248, 255, 0.85)';
+      g.lineWidth = 1.1;
+      for (let i = 0; i < 6; i++) {
+        const by = tankY + tankH - 8 - ((t * 55 + i * 18) % (tankH - 18));
+        const bx = tankX + tankW - 18 + Math.sin(t * 5 + i) * 4;
+        g.beginPath(); g.arc(bx, by, 2.2, 0, Math.PI * 2); g.stroke();
+      }
+    }
+    g.restore();
+    pidHitboxes.push({ x: tankX, y: tankY, w: tankW, h: tankH, title: 'Fish Tank (IW64/66/68)', vocab: 'Setpoint', info: `pH ${state.tank.ph.toFixed(2)} · NH3 ${state.tank.nh3.toFixed(3)} · DO ${state.tank.o2.toFixed(1)} mg/L · Sục khí Q0.3: ${qAir ? 'ON' : 'OFF'}` });
+
+    // 8. 4-Chamber Overflow Filter
+    g.save();
+    g.fillStyle = '#071b22';
+    g.strokeStyle = '#34d399';
+    g.lineWidth = 1.8;
+    g.beginPath(); g.roundRect(fltX, fltY, fltW, fltH, 10); g.fill(); g.stroke();
+    const cw = (fltW - 22) / 4;
+    for (let i = 0; i < 4; i++) {
+      const cx = fltX + 5 + i * (cw + 4);
+      const cy = fltY + 18;
+      const ch = fltH - 24;
+      g.fillStyle = i === 0 ? '#3f3527' : i === 1 ? '#0e3a2b' : i === 2 ? '#0e3b4e' : '#2a2216';
+      g.strokeStyle = i === 1 ? '#34d399' : i === 2 ? '#22d3ee' : '#b45309';
+      g.lineWidth = 1.2;
+      g.beginPath(); g.roundRect(cx, cy, cw, ch, 5); g.fill(); g.stroke();
+      g.fillStyle = '#cbd5e1';
+      g.font = '700 9.5px monospace';
+      g.textAlign = 'center';
+      g.fillText(`${i + 1}`, cx + cw / 2, cy - 4);
+
+      if (i === 0) {
+        const dH = (state.tank.filterDirt / 100) * (ch - 4);
+        g.fillStyle = 'rgba(180, 140, 82, 0.72)';
+        g.fillRect(cx + 2, cy + ch - 2 - dH, cw - 4, dH);
+      } else if (i === 1) {
+        g.fillStyle = '#6ee7b7';
+        for (let b = 0; b < 3; b++) {
+          g.beginPath(); g.arc(cx + cw * (0.3 + b * 0.22), cy + ch * 0.72 - (b % 2) * 8, 3.6, 0, Math.PI * 2); g.fill();
+        }
+      } else if (i === 2) {
+        g.strokeStyle = '#67e8f9';
+        g.lineWidth = 1.4;
+        for (let wv = 0; wv < 2; wv++) {
+          const wy = cy + ch * (0.38 + wv * 0.28);
+          g.beginPath(); g.moveTo(cx + 4, wy); g.quadraticCurveTo(cx + cw / 2, wy - 5, cx + cw - 4, wy); g.stroke();
+        }
+      }
+    }
+    g.textAlign = 'left';
+    g.fillStyle = '#cbd5e1';
+    g.font = '700 11px Inter, sans-serif';
+    g.fillText(`Overflow filter (Bẩn ${Math.round(state.tank.filterDirt)}%)`, fltX + 2, fltY + fltH + 14);
+    g.restore();
+    pidHitboxes.push({ x: fltX, y: fltY, w: fltW, h: fltH, title: 'Overflow Filter (IW74)', vocab: 'Overflow Filter', info: `Bể lọc tràn 4 ngăn · Độ bẩn bông lọc: ${Math.round(state.tank.filterDirt)}% (Cảm biến tắc I0.3)` });
+
+    // 9. Dosing Pump (Q0.1 Bio + Q0.2 pH)
+    g.save();
+    g.fillStyle = (qBio || qPh) ? 'rgba(245, 158, 11, 0.35)' : '#1e1911';
+    g.strokeStyle = '#f59e0b';
+    g.lineWidth = 1.6;
+    g.beginPath(); g.roundRect(dosX, dosY, dosW, dosH, 7); g.fill(); g.stroke();
+    g.fillStyle = '#fcd34d';
+    g.font = '700 10px Inter, sans-serif';
+    g.textAlign = 'center';
+    g.fillText('Dosing pump', dosX + dosW / 2, dosY + dosH * 0.62);
+    g.textAlign = 'left';
+    g.restore();
+    pidHitboxes.push({ x: dosX, y: dosY, w: dosW, h: dosH, title: 'Dosing Pump (Q0.1 / Q0.2)', vocab: 'Dosing Pump', info: `Bơm định lượng · Vi sinh Q0.1: ${qBio ? 'ON' : 'OFF'} · Đệm pH Q0.2: ${qPh ? 'ON' : 'OFF'}` });
+
+    // 10. Circulation Pump Impeller (Q0.0)
+    g.save();
+    g.translate(pumpX, pumpY);
+    g.fillStyle = '#091820';
+    g.strokeStyle = qPump ? '#fbbf24' : '#64748b';
+    g.lineWidth = 2.4;
+    g.beginPath(); g.arc(0, 0, 17, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.rotate(qPump ? t * 7.5 : 0);
+    g.strokeStyle = qPump ? '#fbbf24' : '#475569';
+    g.lineWidth = 3.2;
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * 12, Math.sin(a) * 12); g.stroke();
+    }
+    g.restore();
+    g.fillStyle = '#e2e8f0';
+    g.font = '700 10.5px Inter, sans-serif';
+    g.textAlign = 'center';
+    g.fillText('Pump (Q0.0)', pumpX, pumpY + 30);
+    pidHitboxes.push({ x: pumpX - 20, y: pumpY - 20, w: 40, h: 46, title: 'Circulation Pump (Q0.0)', vocab: 'PLC', info: `Bơm tuần hoàn bể lọc · Trạng thái: ${qPump ? 'ĐANG CHẠY (0.06 kW)' : 'DỪNG'}` });
+
+    // 11. Solenoid Valve (Q0.5)
+    g.save();
+    g.translate(valvX, valvY);
+    g.fillStyle = qValve ? '#22d3ee' : '#64748b';
+    g.beginPath(); g.moveTo(-14, -10); g.lineTo(0, 0); g.lineTo(-14, 10); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(14, -10); g.lineTo(0, 0); g.lineTo(14, 10); g.closePath(); g.fill();
+    g.strokeStyle = '#fbbf24';
+    g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -14); g.stroke();
+    g.fillStyle = qValve ? 'rgba(251, 191, 36, 0.35)' : '#0f172a';
+    g.beginPath(); g.roundRect(-8, -22, 16, 9, 2); g.fill(); g.stroke();
+    g.restore();
+    g.fillStyle = '#e2e8f0';
+    g.fillText('Solenoid (Q0.5)', valvX, valvY + 30);
+    g.textAlign = 'left';
+    pidHitboxes.push({ x: valvX - 20, y: valvY - 24, w: 40, h: 50, title: 'Solenoid Valve (Q0.5)', vocab: 'Solenoid Valve', info: `Van điện từ tưới 6 luống rau · Trạng thái: ${qValve ? 'MỞ (OPEN)' : 'ĐÓNG (CLOSED)'}` });
+
+    // 12. 6 Hydroponic Beds (B1–B6) with Live Moisture & Grow LED (Q0.6)
+    g.save();
+    g.fillStyle = '#071b22';
+    g.strokeStyle = '#10b981';
+    g.lineWidth = 1.6;
+    g.beginPath(); g.roundRect(bedBoxX, bedBoxY, bedBoxW, bedBoxH, 10); g.fill(); g.stroke();
+    if (qLed) {
+      const ledG = g.createLinearGradient(0, bedBoxY, 0, bedBoxY + bedBoxH * 0.45);
+      ledG.addColorStop(0, 'rgba(250, 204, 21, 0.25)');
+      ledG.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      g.fillStyle = ledG;
+      g.fillRect(bedBoxX + 4, bedBoxY + 4, bedBoxW - 8, bedBoxH * 0.45);
+    }
+
+    const colW = (bedBoxW - 18) / 6;
+    state.beds.forEach((b, i) => {
+      const bx = bedBoxX + 9 + i * colW + colW * 0.5;
+      g.fillStyle = qValve && qPump ? '#22d3ee' : '#1e4e5f';
+      g.fillRect(bx - 2, bedBoxY + 14, 4, 12);
+      if (qValve && qPump) {
+        const dropY = bedBoxY + 26 + ((t * 44 + i * 11) % 24);
+        g.fillStyle = '#67e8f9';
+        g.beginPath(); g.arc(bx, dropY, 1.8, 0, Math.PI * 2); g.fill();
+      }
+      const potTop = bedBoxY + bedBoxH * 0.44;
+      const potH = bedBoxH * 0.34;
+      const potW = Math.max(16, colW - 8);
+      g.strokeStyle = '#22c55e';
+      g.lineWidth = 2.2;
+      g.beginPath(); g.moveTo(bx, potTop); g.lineTo(bx, potTop - 22); g.stroke();
+      g.fillStyle = b.color;
+      g.beginPath();
+      g.ellipse(bx - 5, potTop - 13, 5, 2.6, -0.45, 0, Math.PI * 2);
+      g.ellipse(bx + 5, potTop - 13, 5, 2.6, 0.45, 0, Math.PI * 2);
+      g.arc(bx, potTop - 23, 3.2, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = '#3b281c';
+      g.strokeStyle = '#34d399';
+      g.lineWidth = 1.2;
+      g.beginPath(); g.roundRect(bx - potW / 2, potTop, potW, potH, 4); g.fill();
+      const fillH = Math.max(2, (b.moisture / 100) * (potH - 2));
+      g.fillStyle = b.moisture < 45 ? '#d97706' : '#2a7b94';
+      g.beginPath(); g.roundRect(bx - potW / 2 + 1, potTop + potH - fillH - 1, potW - 2, fillH, 3); g.fill();
+      g.stroke();
+
+      g.fillStyle = '#e2e8f0';
+      g.font = '700 9px monospace';
+      g.textAlign = 'center';
+      g.fillText(b.id, bx, potTop + potH + 12);
+      g.fillStyle = b.moisture < 45 ? '#fcd34d' : '#6ee7b7';
+      g.fillText(`${Math.round(b.moisture)}%`, bx, potTop + potH + 23);
+    });
+    g.textAlign = 'left';
+    g.fillStyle = '#a7f3d0';
+    g.font = '700 11px Inter, sans-serif';
+    g.fillText(`6 luống rau thủy canh (TB ${Math.round(getAvgMoisture())}%, LED Q0.6: ${qLed ? 'ON' : 'OFF'})`, bedBoxX + 4, bedBoxY + bedBoxH + 14);
+    g.restore();
+    pidHitboxes.push({ x: bedBoxX, y: bedBoxY, w: bedBoxW, h: bedBoxH, title: '6 Luống Rau Thủy Canh (IW72)', vocab: 'Solenoid Valve', info: `Độ ẩm trung bình: ${Math.round(getAvgMoisture())}% · Đèn quang hợp Q0.6: ${qLed ? 'BẬT' : 'TẮT'}` });
+
+    // 13. Real-Time Trend Chart Box (DO / NH3 / pH / Moisture)
+    g.save();
+    g.fillStyle = '#071b22';
+    g.strokeStyle = 'rgba(34, 211, 238, 0.42)';
+    g.lineWidth = 1.5;
+    g.beginPath(); g.roundRect(trX, trY, trW, trH, 10); g.fill(); g.stroke();
+
+    const mCfg = {
+      o2:       { lbl: `DO ${state.tank.o2.toFixed(1)} mg/L`, min: 3.5, max: 9.2, sp: 6.4, col: '#34d399' },
+      nh3:      { lbl: `NH3 ${state.tank.nh3.toFixed(3)}`,    min: 0.0, max: 0.14, sp: 0.04, col: '#fb7185' },
+      ph:       { lbl: `pH ${state.tank.ph.toFixed(2)}`,      min: 5.8, max: 8.2, sp: 6.75, col: '#22d3ee' },
+      moisture: { lbl: `Ẩm ${Math.round(getAvgMoisture())}%`, min: 15,  max: 100, sp: 52,   col: '#fbbf24' }
+    }[state.trendMetric];
+
+    g.fillStyle = '#e0f2fe';
+    g.font = '800 11px monospace';
+    g.fillText(mCfg.lbl, trX + 10, trY + 19);
+
+    const pills = [
+      { id: 'o2', txt: 'DO' }, { id: 'nh3', txt: 'NH3' }, { id: 'ph', txt: 'pH' }, { id: 'moisture', txt: 'ẨM' }
+    ];
+    pills.forEach((pl, i) => {
+      const px = trX + trW - 148 + i * 35;
+      const py = trY + 7;
+      const act = state.trendMetric === pl.id;
+      g.fillStyle = act ? '#0e7490' : '#132d38';
+      g.beginPath(); g.roundRect(px, py, 31, 16, 6); g.fill();
+      g.fillStyle = act ? '#fff' : '#94a3b8';
+      g.font = '700 9px monospace';
+      g.textAlign = 'center';
+      g.fillText(pl.txt, px + 15.5, py + 11.5);
+      pidHitboxes.push({ x: px, y: py, w: 31, h: 16, trendSelect: pl.id });
+    });
+    g.textAlign = 'left';
+
+    const plotX = trX + 10, plotY = trY + 30, plotW = trW - 20, plotH = trH - 40;
+    const mapY = v => plotY + plotH - ((Math.max(mCfg.min, Math.min(mCfg.max, v)) - mCfg.min) / (mCfg.max - mCfg.min)) * plotH;
+
+    const spY = mapY(mCfg.sp);
+    g.strokeStyle = '#f59e0b';
+    g.setLineDash([4, 4]);
+    g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(plotX, spY); g.lineTo(plotX + plotW, spY); g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = '#fbbf24';
+    g.font = '700 9px monospace';
+    g.fillText(`setpoint (${mCfg.sp})`, plotX + plotW - 76, spY - 3);
+
+    const arr = state.trendHistory[state.trendMetric];
+    g.strokeStyle = mCfg.col;
+    g.lineWidth = 2.2;
+    g.beginPath();
+    for (let i = 0; i < arr.length; i++) {
+      const x = plotX + (i / Math.max(1, arr.length - 1)) * plotW;
+      const y = mapY(arr[i]);
+      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.stroke();
+    g.restore();
+  }
+
+  pidCanvas.addEventListener('click', e => {
+    const r = pidCanvas.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    for (let i = pidHitboxes.length - 1; i >= 0; i--) {
+      const hb = pidHitboxes[i];
+      if (x >= hb.x && x <= hb.x + hb.w && y >= hb.y && y <= hb.y + hb.h) {
+        SFX.click();
+        if (hb.trendSelect) {
+          state.trendMetric = hb.trendSelect;
+          return;
+        }
+        const v = VOCAB.find(item => item.key === hb.vocab);
+        document.getElementById('pidInspectText').innerHTML =
+          `<b class="c-cyan">${hb.title}</b> — ${hb.info} ${v ? `| 🇯🇵 <b class="c-amber">${v.jp}</b> <button class="mini-btn" onclick="speak('${v.en}','en-US')">🔊 EN</button> <button class="mini-btn" onclick="speak('${v.jpSpeak}','ja-JP')">🔊 JP</button>` : ''}`;
+        return;
+      }
+    }
+  });
+
+  /* ==================== 7. PLC CABINET UI RENDERERS (LADDER, HMI, I/O, ST) ==================== */
+  window.switchPlcTab = function(tabId) {
+    ['ladder', 'hmi', 'st'].forEach(k => {
+      document.getElementById(`tabBtn_${k}`).classList.toggle('active', k === tabId);
+      document.getElementById(`tab_${k}`).classList.toggle('active', k === tabId);
+    });
+    if (tabId === 'st') renderStCode();
+  };
+
+  function renderLadderList() {
+    const list = document.getElementById('ladderList');
+    const helper = document.getElementById('ladderHelperBanner');
+    const cpuHot = state.cpuMode === 'RUN' && !state.eStop && !state.faultLatch;
+
+    const runningCnt = ACTUATORS.filter(a => a.out).length;
+    const waitingCnt = state.rungs.filter(r => r.enabled && !r.energized).length;
+    if (helper) {
+      if (state.eStop) {
+        helper.innerHTML = `<b class="c-coral">🛑 ĐANG KHÓA E-STOP:</b> Toàn bộ ngõ ra Q đang bị ngắt an toàn. Hãy bấm lại nút <b>🛑 E-STOP</b> rồi bấm <b>↺ Reset Fault</b>!`;
+      } else if (state.cpuMode === 'STOP') {
+        helper.innerHTML = `<b class="c-amber">⏸ CPU ĐANG STOP:</b> Chương trình Ladder đang tạm dừng. Bấm <b>▶ RUN</b> ở thanh trên tủ PLC để chạy tự động!`;
+      } else {
+        helper.innerHTML = `
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px">
+            <span>🤖 <b>PLC đang chạy (${runningCnt}/7 thiết bị đang BẬT · ${waitingCnt} nhánh đang chờ chạm ngưỡng):</b> Khi để <b>AUTO</b>, máy chỉ tự bật khi cảm biến chạm <b>Setpoint</b> (hoặc tăng Setpoint bằng nút <b>+/−</b> để thử ngay!).</span>
+            <button class="mini-btn c-amber" onclick="cycleSimSpeed()">⏩ Tua nhanh (${state.simSpeed}x)</button>
+          </div>`;
+      }
+    }
+
+    list.innerHTML = state.rungs.map((r, idx) => {
+      const meta = SENSOR_META[r.input];
+      const val = getSensorVal(r.input);
+      const act = getActuator(r.coil);
+      const wire1Hot = cpuHot && r.enabled && (r.interlockNC ? !state.eStop : state.eStop);
+      const wire2Hot = r.condOk;
+      const wire3Hot = r.energized;
+
+      let badgeTxt = `⏳ CHỜ (${val.toFixed(meta.dec)} chưa ${r.op} ${r.sp.toFixed(meta.dec)})`;
+      let badgeCls = 'tag-cyan';
+      if (state.eStop) { badgeTxt = '🛑 KHÓA E-STOP'; badgeCls = 'tag-coral'; }
+      else if (state.cpuMode === 'STOP') { badgeTxt = '⏸ CPU STOP'; badgeCls = 'tag-amber'; }
+      else if (!r.enabled) { badgeTxt = '⛔ RUNG TẮT'; badgeCls = 'tag-amber'; }
+      else if (act && act.mode === 'OFF') { badgeTxt = '⚠ TỦ HMI ĐANG OFF'; badgeCls = 'tag-coral'; }
+      else if (act && act.mode === 'MAN') { badgeTxt = '🖐 HMI ÉP MAN'; badgeCls = 'tag-amber'; }
+      else if (wire3Hot) { badgeTxt = '⚡ ĐANG CHẠY TỰ ĐỘNG'; badgeCls = 'tag-green'; }
+      else if (wire2Hot && r.timerPt > 0) { badgeTxt = `⏱ ĐẾM TON (${r.timerEt.toFixed(1)}s)`; badgeCls = 'tag-amber'; }
+
+      return `
+        <div class="rung-card ${wire3Hot ? 'energized' : ''} ${r.enabled ? '' : 'disabled-rung'}">
+          <div class="rung-head">
+            <span><b class="c-cyan mono">Network ${idx + 1} (${r.id})</b> · ${r.title}</span>
+            <span class="tag ${badgeCls} mono">${badgeTxt}</span>
+          </div>
+          <div class="ld-rail-wrap">
+            <div class="ld-rail ${cpuHot ? 'hot' : ''}"></div>
+            <div class="ld-wire ${cpuHot ? 'hot' : ''}"></div>
+
+            <div class="ld-node ${wire1Hot ? 'hot' : ''}" onclick="toggleRungInterlock(${idx})" title="Bấm để đổi tiếp điểm thường đóng NC / thường mở NO">
+              <span class="ld-symbol">${r.interlockNC ? '--|/|--' : '--| |--'}</span>
+              <span class="ld-tag mono">${r.interlock} E-STOP</span>
+            </div>
+            <div class="ld-wire ${wire1Hot ? 'hot' : ''}"></div>
+
+            <div class="ld-node ${wire2Hot ? 'hot' : ''}" onclick="toggleRungOp(${idx})" title="Bấm để đảo phép so sánh >= / <=">
+              <span class="ld-symbol">[ ${meta.label} ${r.op} ${r.sp.toFixed(meta.dec)} ]</span>
+              <span class="ld-live mono">${meta.addr}: ${val.toFixed(meta.dec)}${meta.unit}</span>
+            </div>
+            <div class="ld-wire ${wire2Hot ? 'hot' : ''}"></div>
+
+            ${r.timerPt > 0 ? `
+              <div class="ld-node ${wire3Hot ? 'hot' : ''}">
+                <span class="ld-symbol">TON ${r.timerPt.toFixed(1)}s</span>
+                <span class="ld-live mono">ET: ${r.timerEt.toFixed(1)}s</span>
+              </div>
+              <div class="ld-wire ${wire3Hot ? 'hot' : ''}"></div>
+            ` : ''}
+
+            <div class="ld-node ${wire3Hot ? 'hot' : ''}" onclick="switchPlcTab('hmi')" title="Bấm để mở Tủ HMI chỉnh OFF/MAN/AUTO cho ${r.coil}">
+              <span class="ld-symbol">--( ${r.coil} )--</span>
+              <span class="ld-tag">${act ? act.mode : 'AUTO'}</span>
+            </div>
+            <div class="ld-wire ${wire3Hot ? 'hot' : ''}"></div>
+            <div class="ld-rail ${wire3Hot ? 'hot' : ''}"></div>
+          </div>
+
+          <div class="rung-controls">
+            <div style="display:flex;align-items:center;gap:4px">
+              <span class="c-dim">Setpoint:</span>
+              <button class="mini-btn" onclick="nudgeRungSp(${idx}, -1)">−</button>
+              <b class="mono c-amber">${r.sp.toFixed(meta.dec)} ${meta.unit}</b>
+              <button class="mini-btn" onclick="nudgeRungSp(${idx}, 1)">+</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:5px">
+              <button class="mini-btn" onclick="toggleRungEnabled(${idx})">${r.enabled ? '✓ Bật Rung' : '✗ Đang tắt'}</button>
+              ${idx >= 7 ? `<button class="mini-btn c-coral" onclick="deleteRung(${idx})">🗑</button>` : ''}
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function renderHmiAndIo() {
+    document.getElementById('hmiSwitchList').innerHTML = ACTUATORS.map((a, idx) => `
+      <div class="hmi-row ${a.out ? 'active-q' : ''}">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="led-dot ${a.out ? 'led-green' : 'led-off'}"></span>
+          <div>
+            <div style="font-size:11.5px;font-weight:700"><b class="mono c-cyan">${a.addr}</b> · ${a.name}</div>
+            <div class="c-dim" style="font-size:10px">🇯🇵 ${a.jp} · Công suất: ${a.kw.toFixed(2)} kW</div>
+          </div>
+        </div>
+        <div class="tri-switch">
+          <button class="${a.mode === 'OFF' ? 's-off' : ''}" onclick="setActuatorMode(${idx},'OFF')">OFF</button>
+          <button class="${a.mode === 'MAN' ? 's-man' : ''}" onclick="setActuatorMode(${idx},'MAN')">MAN</button>
+          <button class="${a.mode === 'AUTO' ? 's-auto' : ''}" onclick="setActuatorMode(${idx},'AUTO')">AUTO</button>
+        </div>
+      </div>
+    `).join('');
+
+    const ioRows = [
+      { addr: 'I0.0', lbl: 'E-STOP (NC)', val: state.eStop ? 'TRIPPED' : 'SAFE (1)', on: !state.eStop },
+      { addr: 'I0.3', lbl: 'Filter Clog SW', val: state.tank.filterDirt > 75 ? 'CLOGGED (1)' : 'OK (0)', on: state.tank.filterDirt > 75 },
+      { addr: 'IW64', lbl: 'AI pH Probe', val: state.tank.ph.toFixed(2), on: true },
+      { addr: 'IW66', lbl: 'AI NH3 Sensor', val: `${state.tank.nh3.toFixed(3)} mg/L`, on: state.tank.nh3 > 0.04 },
+      { addr: 'IW68', lbl: 'AI DO Sensor', val: `${state.tank.o2.toFixed(1)} mg/L`, on: true },
+      { addr: 'IW72', lbl: 'AI Soil Moist', val: `${Math.round(getAvgMoisture())}%`, on: getAvgMoisture() < 52 },
+      ...ACTUATORS.map(a => ({ addr: a.addr, lbl: a.key.toUpperCase(), val: a.out ? 'TRUE (1)' : 'FALSE (0)', on: a.out }))
+    ];
+
+    document.getElementById('ioMonitorGrid').innerHTML = ioRows.map(io => `
+      <div class="io-cell">
+        <span><b class="mono c-cyan">${io.addr}</b> <span class="c-dim">${io.lbl}</span></span>
+        <span class="mono ${io.on ? 'c-emerald' : 'c-dim'}" style="font-weight:700">${io.val}</span>
+      </div>
+    `).join('');
+  }
+
+  function buildStSource() {
+    const lines = [
+      `// AquaLogic PLC OB1 — IEC 61131-3 Structured Text`,
+      `PROGRAM OB1_Aquaponics_Control`,
+      `VAR`,
+      `  I0_0_ESTOP : BOOL;`,
+      `  IW64_PH, IW66_NH3, IW68_DO, IW72_MOIST : REAL;`,
+      `END_VAR`,
+      ``
+    ];
+    state.rungs.forEach((r, i) => {
+      const m = SENSOR_META[r.input];
+      const cond = `${m.addr}_${r.input.toUpperCase()} ${r.op} ${r.sp.toFixed(m.dec)}`;
+      const safe = r.interlockNC ? `NOT I0_0_ESTOP` : `I0_0_ESTOP`;
+      lines.push(`(* Network ${i + 1}: ${r.title} *)`);
+      if (!r.enabled) {
+        lines.push(`// [DISABLED] ${r.coil}`);
+      } else {
+        lines.push(`IF (${safe}) AND (${cond}) THEN`);
+        if (r.timerPt > 0) lines.push(`  TON_${r.id}(IN := TRUE, PT := T#${r.timerPt.toFixed(1)}s);`);
+        lines.push(`  ${r.coil.replace('.', '_')}_OUT := ${r.timerPt > 0 ? `TON_${r.id}.Q` : 'TRUE'};`);
+        lines.push(`ELSE`);
+        if (r.timerPt > 0) lines.push(`  TON_${r.id}(IN := FALSE);`);
+        lines.push(`  ${r.coil.replace('.', '_')}_OUT := FALSE;`);
+        lines.push(`END_IF;\n`);
+      }
+    });
+    return lines.join('\n');
+  }
+
+  function renderStCode() {
+    const raw = buildStSource()
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/\b(PROGRAM|VAR|END_VAR|IF|THEN|ELSE|END_IF|AND|NOT|TRUE|FALSE|BOOL|REAL)\b/g, '<span class="st-kw">$1</span>')
+      .replace(/\b(I0_0_ESTOP|IW\d+_[A-Z0-9]+|Q0_\d+_OUT|TON_R\d+)\b/g, '<span class="st-io">$1</span>')
+      .replace(/(\(\*.*?\*\)|\/\/.*)/g, '<span class="st-cm">$1</span>');
+    document.getElementById('stCodeBox').innerHTML = raw;
+  }
+
+  function renderAlarmLogs() {
+    const box = document.getElementById('alarmLogBox');
+    if (state.logs.length === 0) {
+      box.innerHTML = `<div class="c-dim">Chưa có cảnh báo sự cố.</div>`;
+      return;
+    }
+    box.innerHTML = state.logs.map(l => {
+      const col = l.level === 'ERR' ? 'c-coral' : l.level === 'WARN' ? 'c-amber' : 'c-emerald';
+      return `<div><span class="mono c-dim">[${l.time}]</span> <b class="${col}">${l.level}:</b> ${l.html}</div>`;
+    }).join('');
+  }
+
+  /* ==================== 8. INTERACTIVE PLC CONTROLS & LADDER EDITING ==================== */
+  window.setCpuMode = function(mode) {
+    SFX.click();
+    state.cpuMode = mode;
+    document.getElementById('btnCpuRun').className = mode === 'RUN' ? 'run-on' : '';
+    document.getElementById('btnCpuStop').className = mode === 'STOP' ? 'stop-on' : '';
+    addLog(mode === 'RUN' ? 'OK' : 'WARN', `CPU key switched to <b>${mode}</b> mode.`);
+    showToast(`🔧 PLC CPU chuyển sang trạng thái ${mode}!`, 1800);
+    pushSharedHub(true);
+    syncTopHud();
+  };
+
+  window.toggleEstop = function() {
+    state.eStop = !state.eStop;
+    const btn = document.getElementById('btnEstop');
+    btn.classList.toggle('engaged', state.eStop);
+    if (state.eStop) {
+      state.faultLatch = true;
+      state.missions[2].armed = true;
+      SFX.alarm();
+      addLog('ERR', `<span class="term-link" onclick="lookupTerm('Emergency Stop')">Emergency Stop</span> (I0.0) TRIPPED! All outputs Q0.0–Q0.6 de-energized.`);
+      showToast('🛑 E-STOP ĐÃ KÍCH HOẠT! Ngắt toàn bộ ngõ ra Q0.0–Q0.6!', 3000);
+    } else {
+      SFX.click();
+      addLog('WARN', `E-STOP released. Press <b>Reset Fault</b> to clear latch.`);
+      showToast('🔓 Đã nhả nút E-STOP — Bấm "Reset Fault" để khởi động lại PLC!', 2600);
+    }
+    pushSharedHub(true);
+    syncTopHud();
+  };
+
+  window.resetFaults = function() {
+    if (state.eStop) {
+      showToast('⚠ Hãy nhả nút đỏ E-STOP trước khi Reset Fault!', 2200);
+      return;
+    }
+    SFX.success();
+    const wasLatched = state.faultLatch;
+    state.faultLatch = false;
+    addLog('OK', `Fault latch cleared. PLC scan cycle resumed.`);
+    showToast('✅ Đã xóa lỗi (Reset Fault) — Hệ thống hoạt động trở lại!', 2200);
+    if (wasLatched && state.missions[2].armed && !state.missions[2].done) {
+      completeMission(state.missions[2]);
+    }
+    pushSharedHub(true);
+    syncTopHud();
+  };
+
+  window.setActuatorMode = function(idx, mode) {
+    SFX.click();
+    ACTUATORS[idx].mode = mode;
+    renderHmiAndIo();
+    pushSharedHub(true);
+  };
+
+  window.setAllAuto = function() {
+    SFX.success();
+    ACTUATORS.forEach(a => { a.mode = 'AUTO'; });
+    renderHmiAndIo();
+    pushSharedHub(true);
+    showToast('⚡ Đã chuyển toàn bộ 7 thiết bị về chế độ AUTO (PLC điều khiển)!', 2200);
+  };
+
+  window.nudgeRungSp = function(idx, dir) {
+    SFX.click();
+    const r = state.rungs[idx];
+    const m = SENSOR_META[r.input];
+    r.sp = Number(Math.max(m.min, Math.min(m.max, r.sp + dir * m.step)).toFixed(m.dec));
+    state.dirtyProgram = true;
+    renderLadderList();
+    if (document.getElementById('tab_st').classList.contains('active')) renderStCode();
+    pushSharedHub(true);
+  };
+
+  window.toggleRungOp = function(idx) {
+    SFX.click();
+    const r = state.rungs[idx];
+    r.op = r.op === '>=' ? '<=' : '>=';
+    state.dirtyProgram = true;
+    renderLadderList();
+  };
+
+  window.toggleRungInterlock = function(idx) {
+    SFX.click();
+    state.rungs[idx].interlockNC = !state.rungs[idx].interlockNC;
+    state.dirtyProgram = true;
+    renderLadderList();
+  };
+
+  window.toggleRungEnabled = function(idx) {
+    SFX.click();
+    state.rungs[idx].enabled = !state.rungs[idx].enabled;
+    state.dirtyProgram = true;
+    renderLadderList();
+  };
+
+  window.deleteRung = function(idx) {
+    SFX.click();
+    state.rungs.splice(idx, 1);
+    state.dirtyProgram = true;
+    renderLadderList();
+  };
+
+  window.confirmAddRung = function() {
+    const input = document.getElementById('newRungInput').value;
+    const op = document.getElementById('newRungOp').value;
+    const sp = Number(document.getElementById('newRungSp').value) || 0;
+    const timerPt = Math.max(0, Number(document.getElementById('newRungTimer').value) || 0);
+    const coil = document.getElementById('newRungCoil').value;
+    const m = SENSOR_META[input];
+    const nextNum = state.rungs.length + 1;
+
+    state.rungs.push({
+      id: `R${nextNum}`,
+      title: `Custom: ${m.label} ${op} ${sp} → ${coil}`,
+      enabled: true, input, op, sp,
+      interlock: 'I0.0', interlockNC: true,
+      timerPt, timerEt: 0, coil,
+      condOk: false, energized: false
+    });
+    state.dirtyProgram = true;
+    closeModals();
+    downloadToPlc();
+  };
+
+  window.downloadToPlc = function() {
+    SFX.success();
+    state.dirtyProgram = false;
+    renderLadderList();
+    renderStCode();
+    addLog('OK', `Downloaded <span class="term-link" onclick="lookupTerm('Ladder Logic')">Ladder Logic</span> (${state.rungs.length} networks) to CPU-1214C successfully.`);
+    showToast(`⬇ Đã nạp ${state.rungs.length} Rung Ladder xuống PLC CPU-1214C!`, 2400);
+    if (!state.missions[3].done) completeMission(state.missions[3]);
+    pushSharedHub(true);
+  };
+
+  window.cleanFilterManual = function() {
+    SFX.click();
+    state.tank.filterDirt = 4;
+    addLog('OK', `Manual maintenance: <span class="term-link" onclick="lookupTerm('Overflow Filter')">Overflow Filter</span> pre-sponge cleaned (Dirt 4%).`);
+    showToast('🧽 Đã rửa sạch bông lọc ngăn 1 — Lưu lượng bơm & độ lọc đạt tối đa!', 2200);
+  };
+
+  window.pulseFeederManual = function() {
+    if (state.eStop) { showToast('🛑 Không thể nhả thức ăn khi đang E-STOP!'); return; }
+    SFX.relay();
+    state.tank.feederPulse = 2.5;
+    addLog('OK', `Pulse command sent to Q0.4 Auto Feeder (2.5s).`);
+    showToast('🐟 Đã kích xung Q0.4 nhả thức ăn xuống bể cá!', 1800);
+  };
+
+  window.toggleDayNight = function() {
+    SFX.click();
+    state.isNight = !state.isNight;
+    state.hour = state.isNight ? 21.5 : 10.5;
+    document.getElementById('btnDayNight').textContent = state.isNight ? '🌙 Ban đêm' : '☀ Ban ngày';
+    showToast(state.isNight ? '🌙 Đã chuyển sang ban đêm — Solar 0.00 kW, chạy ắc quy!' : '☀ Đã chuyển sang ban ngày — Pin mặt trời đang sạc!', 2200);
+  };
+
+  window.setSimSpeed = function(spd) {
+    SFX.click();
+    state.simSpeed = spd;
+    const btn = document.getElementById('btnSimSpeed');
+    btn.textContent = `⏩ Tốc độ: ${spd}x`;
+    btn.classList.toggle('btn-active', spd > 1);
+    showToast(`⏩ Tốc độ mô phỏng PLC: ${spd}x — Quan sát các cảm biến chạm ngưỡng và tự kích hoạt!`, 2400);
+  };
+
+  window.cycleSimSpeed = function() {
+    const next = state.simSpeed === 1 ? 5 : state.simSpeed === 5 ? 15 : 1;
+    setSimSpeed(next);
+  };
+
+  window.toggleSound = function() {
+    SFX.enabled = !SFX.enabled;
+    document.getElementById('btnSound').textContent = SFX.enabled ? '🔊' : '🔇';
+  };
+
+  window.copyStCode = function() {
+    const txt = buildStSource();
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); showToast('📋 Đã sao chép mã Structured Text (ST) vào bộ nhớ tạm!', 2000); } catch (e) {}
+    document.body.removeChild(ta);
+  };
+
+  window.clearLogs = function() { state.logs = []; renderAlarmLogs(); };
+
+  /* ==================== 9. MODALS: FAULTS, MISSIONS, VOCABULARY ==================== */
+  window.openModal = function(id) {
+    closeModals();
+    document.getElementById(id).classList.add('open');
+    if (id === 'modalMissions') renderMissionsModal();
+    if (id === 'modalVocab') renderVocabModal();
+  };
+
+  window.closeModals = function() {
+    document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open'));
+  };
+
+  window.injectFault = function(kind) {
+    closeModals();
+    SFX.alarm();
+    if (kind === 'nh3_spike') {
+      state.tank.nh3 = 0.095;
+      state.trendMetric = 'nh3';
+      state.missions[0].armed = true;
+      addLog('ERR', `HIGH AMMONIA (0.095 mg/L)! Waiting for <span class="term-link" onclick="lookupTerm('Dosing Pump')">Dosing Pump</span> Q0.1.`);
+      showToast('☣ Sự cố: NH3 vọt lên 0.095 mg/L! Quan sát Rung R2 tự động kích Q0.1!', 3200);
+    } else if (kind === 'drought') {
+      state.beds.forEach(b => { b.moisture = 26 + Math.random() * 6; });
+      state.trendMetric = 'moisture';
+      state.missions[1].armed = true;
+      addLog('WARN', `LOW SOIL MOISTURE (<30%). Waiting for <span class="term-link" onclick="lookupTerm('Timer TON')">Timer TON</span> & <span class="term-link" onclick="lookupTerm('Solenoid Valve')">Solenoid Valve</span> Q0.5.`);
+      showToast('🌵 Sự cố: 6 luống rau khô hạn (28%)! Quan sát Rung R3 mở van điện từ Q0.5!', 3200);
+    } else if (kind === 'low_o2') {
+      state.tank.o2 = 4.6;
+      state.trendMetric = 'o2';
+      addLog('ERR', `LOW DISSOLVED OXYGEN (4.6 mg/L)! Aerator Q0.3 required.`);
+      showToast('🫧 Sự cố: Oxy tụt xuống 4.6 mg/L! Quan sát Rung R4 bật Q0.3 sục khí!', 3000);
+    } else if (kind === 'acid_ph') {
+      state.tank.ph = 6.25;
+      state.trendMetric = 'ph';
+      addLog('WARN', `ACIDIC WATER (pH 6.25 below <span class="term-link" onclick="lookupTerm('Setpoint')">Setpoint</span> 6.75).`);
+      showToast('🧪 Sự cố: pH tụt còn 6.25! Quan sát Rung R5 kích Q0.2 đệm pH!', 3000);
+    } else if (kind === 'filter_clog') {
+      state.tank.filterDirt = 88;
+      addLog('WARN', `<span class="term-link" onclick="lookupTerm('Overflow Filter')">Overflow Filter</span> I0.3 CLOGGED (88%). Clean pre-filter sponge!`);
+      showToast('🧽 Bông lọc thô bị nghẹt 88%! Hãy bấm "🧽 Rửa Bông Lọc" dưới sơ đồ P&ID.', 3000);
+    } else if (kind === 'night_drop') {
+      state.isNight = true;
+      state.hour = 21.5;
+      document.getElementById('btnDayNight').textContent = '🌙 Ban đêm';
+      addLog('WARN', `Solar dropped to 0.00 kW. Switching to Battery & Grow LED Q0.6.`);
+      showToast('🌙 Đêm xuống (Solar 0.00 kW) — Quan sát Rung R6 tự bật Q0.6 Đèn quang hợp!', 3000);
+    }
+    pushSharedHub(true);
+  };
+
+  function renderMissionsModal() {
+    document.getElementById('missionsList').innerHTML = state.missions.map(m => `
+      <div class="card" style="border-color:${m.done ? 'var(--emerald)' : 'rgba(255,255,255,0.1)'}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <b class="${m.done ? 'c-emerald' : 'c-cyan'}" style="font-size:13px">${m.done ? '✅' : '🔧'} ${m.title}</b>
+          <span class="tag ${m.done ? 'tag-green' : 'tag-amber'}">${m.done ? 'ĐÃ HOÀN THÀNH' : `+${m.reward}k`}</span>
+        </div>
+        <p class="c-dim" style="font-size:11.5px;margin-top:4px;line-height:1.45">${m.desc}</p>
+      </div>
+    `).join('');
+  }
+
+  function renderVocabModal() {
+    const q = VOCAB[Math.floor(Math.random() * VOCAB.length)];
+    const opts = [q, ...VOCAB.filter(v => v.key !== q.key).sort(() => Math.random() - 0.5).slice(0, 2)].sort(() => Math.random() - 0.5);
+
+    document.getElementById('vocabQuizBox').innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <b class="c-cyan" style="font-size:12.5px">🧠 Trắc Nghiệm Nhanh Kỹ Thuật PLC (Đúng +15k)</b>
+        <div style="display:flex;gap:5px">
+          <button class="mini-btn" onclick="speak('${q.en}','en-US')">🔊 EN</button>
+          <button class="mini-btn" onclick="speak('${q.jpSpeak}','ja-JP')">🔊 JP</button>
+        </div>
+      </div>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:6px" class="c-amber">${q.en} · <span class="c-cyan">${q.jp}</span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        ${opts.map(o => `<button class="btn" onclick="answerQuiz('${o.key === q.key}')">${o.vi}</button>`).join('')}
+      </div>
+    `;
+
+    document.getElementById('vocabGrid').innerHTML = VOCAB.map(v => `
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <div>
+          <b class="c-cyan" style="font-size:12px">${v.en}</b>
+          <div class="c-amber" style="font-size:11px;margin-top:1px">🇯🇵 ${v.jp}</div>
+          <div class="c-dim" style="font-size:11px;margin-top:2px">${v.vi}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <button class="mini-btn" onclick="speak('${v.en}','en-US')">🔊 EN</button>
+          <button class="mini-btn" onclick="speak('${v.jpSpeak}','ja-JP')">🔊 JP</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  window.answerQuiz = function(ok) {
+    if (ok === 'true') {
+      state.money += 15;
+      SFX.success();
+      showToast('🎉 Chính xác! +15k thưởng thuật ngữ PLC!', 1800);
+      pushSharedHub(true);
+      syncTopHud();
+    } else {
+      SFX.alarm();
+      showToast('❌ Chưa chính xác — thử câu tiếp theo nhé!', 1600);
+    }
+    renderVocabModal();
+  };
+
+  /* ==================== 10. SHARED HUB BRIDGE, HUD SYNC & MAIN LOOP ==================== */
+  const SHARED_KEY = 'aqualogic_shared_v1';
+  let lastSyncedMoney = null;
+  let sharedPushAccum = 0;
+
+  function readSharedStore() {
+    try {
+      if (!window.localStorage) return null;
+      return JSON.parse(localStorage.getItem(SHARED_KEY) || 'null');
+    } catch (e) { return null; }
+  }
+
+  function loadSharedHub() {
+    const data = readSharedStore();
+    if (!data) {
+      lastSyncedMoney = Math.round(state.money);
+      return;
+    }
+    if (typeof data.money === 'number' && !isNaN(data.money)) state.money = data.money;
+    if (typeof data.hour === 'number' && !isNaN(data.hour)) state.hour = data.hour;
+    if (data.aqua && typeof data.aqua === 'object') {
+      if (typeof data.aqua.nh3 === 'number') state.tank.nh3 = data.aqua.nh3;
+      if (typeof data.aqua.o2 === 'number') state.tank.o2 = data.aqua.o2;
+    }
+    const gMoist = (data.garden && typeof data.garden.avgMoisture === 'number')
+      ? data.garden.avgMoisture
+      : (data.plc && typeof data.plc.avgMoisture === 'number' ? data.plc.avgMoisture : null);
+    if (gMoist !== null) {
+      state.beds.forEach((b, i) => { b.moisture = Math.max(18, Math.min(95, gMoist + (i - 2.5) * 2)); });
+    }
+    if (data.plc && typeof data.plc === 'object') {
+      if (data.plc.cpu === 'RUN' || data.plc.cpu === 'STOP') {
+        state.cpuMode = data.plc.cpu;
+        document.getElementById('btnCpuRun').className = state.cpuMode === 'RUN' ? 'run-on' : '';
+        document.getElementById('btnCpuStop').className = state.cpuMode === 'STOP' ? 'stop-on' : '';
+      }
+      if (typeof data.plc.eStop === 'boolean') {
+        state.eStop = data.plc.eStop;
+        const eb = document.getElementById('btnEstop');
+        if (eb) eb.classList.toggle('engaged', state.eStop);
+      }
+      if (typeof data.plc.moistSp === 'number') {
+        const r3 = state.rungs.find(r => r.coil === 'Q0.5');
+        if (r3) r3.sp = data.plc.moistSp;
+      }
+    }
+    lastSyncedMoney = Math.round(state.money);
+  }
+
+  function pushSharedHub(force) {
+    try {
+      if (!window.localStorage) return;
+      const curM = Math.round(state.money);
+      if (!force && curM === lastSyncedMoney) return;
+      const cur = readSharedStore() || {};
+      cur.money = curM;
+      const q05 = getActuator('Q0.5');
+      const q01 = getActuator('Q0.1');
+      const q03 = getActuator('Q0.3');
+      const r3 = state.rungs.find(r => r.coil === 'Q0.5');
+      cur.plc = {
+        cpu: state.cpuMode,
+        eStop: state.eStop,
+        valveQ05: !!(q05 && q05.out),
+        bioQ01: !!(q01 && q01.out),
+        airQ03: !!(q03 && q03.out),
+        moistSp: r3 ? r3.sp : 52,
+        avgMoisture: Math.round(getAvgMoisture())
+      };
+      cur.updatedAt = Date.now();
+      localStorage.setItem(SHARED_KEY, JSON.stringify(cur));
+      lastSyncedMoney = curM;
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'AQUALOGIC_SYNC' }, '*');
+      }
+    } catch (e) {}
+  }
+
+  window.backToHub = function() {
+    pushSharedHub(true);
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'AQUALOGIC_BACK' }, '*');
+    } else {
+      window.location.href = 'index.html';
+    }
+  };
+
+  window.addEventListener('storage', ev => {
+    if (ev.key === SHARED_KEY) {
+      const data = readSharedStore();
+      if (data && typeof data.money === 'number' && !isNaN(data.money)) {
+        state.money = data.money;
+        lastSyncedMoney = Math.round(state.money);
+        syncTopHud();
+      }
+    }
+  });
+
+  function syncTopHud() {
+    document.getElementById('uiMoney').textContent = `${Math.round(state.money)}k`;
+    if (lastSyncedMoney !== null && Math.round(state.money) !== lastSyncedMoney) pushSharedHub(true);
+    document.getElementById('uiSolarKw').textContent = `${state.solarKw.toFixed(2)} kW`;
+    document.getElementById('uiBattPct').textContent = `${Math.round(state.batteryPct)}%`;
+    document.getElementById('uiLoadKw').textContent = `${state.loadKw.toFixed(2)} kW`;
+    const hh = String(Math.floor(state.hour)).padStart(2, '0');
+    const mm = String(Math.floor((state.hour % 1) * 60)).padStart(2, '0');
+    document.getElementById('uiClock').textContent = `${hh}:${mm}`;
+
+    const doneCnt = state.missions.filter(m => m.done).length;
+    document.getElementById('uiMissionCnt').textContent = `${doneCnt}/${state.missions.length}`;
+
+    const isRun = state.cpuMode === 'RUN' && !state.eStop && !state.faultLatch;
+    const isErr = state.eStop || state.faultLatch || state.tank.nh3 > 0.055 || state.tank.o2 < 5.5;
+    document.getElementById('topLedRun').className = `led-dot ${state.eStop ? 'led-red' : isRun ? 'led-green' : 'led-amber'}`;
+    document.getElementById('ledRun').className = `led-dot ${isRun ? 'led-green' : 'led-off'}`;
+    document.getElementById('ledErr').className = `led-dot ${isErr ? 'led-red' : 'led-off'}`;
+
+    const scanBadge = document.getElementById('uiScanBadge');
+    scanBadge.textContent = state.eStop ? 'E-STOP · SAFE OFF' : isRun ? 'SCAN 10ms · RUN' : 'CPU STOP · HALTED';
+    scanBadge.className = `tag mono ${state.eStop ? 'tag-coral' : isRun ? 'tag-green' : 'tag-amber'}`;
+  }
+
+  let uiRefreshAccum = 0;
+  let lastTs = 0;
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+    lastTs = ts;
+    const t = ts / 1000;
+
+    runPlcScanCycle(dt);
+    renderPid(t);
+
+    uiRefreshAccum += dt;
+    if (uiRefreshAccum >= 0.16) {
+      uiRefreshAccum = 0;
+      syncTopHud();
+      if (document.getElementById('tab_ladder').classList.contains('active')) renderLadderList();
+      if (document.getElementById('tab_hmi').classList.contains('active')) renderHmiAndIo();
+    }
+
+    sharedPushAccum += dt;
+    if (sharedPushAccum >= 1.2) {
+      sharedPushAccum = 0;
+      pushSharedHub(true);
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  function bootPlc() {
+    resizePidCanvas();
+    loadSharedHub();
+    if (window.self !== window.top) {
+      const backBtn = document.getElementById('btnBackHub');
+      if (backBtn) backBtn.style.display = 'inline-flex';
+      window.parent.postMessage({ type: 'AQUALOGIC_READY', module: 'plc' }, '*');
+    }
+    addLog('OK', `PLC CPU-1214C booted in ${state.cpuMode} mode. <span class="term-link" onclick="lookupTerm('Ladder Logic')">Ladder Logic</span> OB1 active.`);
+    addLog('OK', `Connected to Fish Tank, <span class="term-link" onclick="lookupTerm('Overflow Filter')">Overflow Filter</span>, and 6 Hydroponic Beds.`);
+    renderLadderList();
+    renderHmiAndIo();
+    renderStCode();
+    syncTopHud();
+    showToast('⚡ Phòng Điều Khiển PLC · SCADA sẵn sàng! Thử bấm "⚡ Giả Lập Sự Cố" để xem Ladder tự chạy!', 4000);
+    requestAnimationFrame(loop);
+  }
+
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    setTimeout(bootPlc, 0);
+  } else {
+    window.addEventListener('DOMContentLoaded', bootPlc);
+  }
+})();
+</script>
+</body>
+</html>

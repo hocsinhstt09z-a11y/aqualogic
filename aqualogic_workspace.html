@@ -1,0 +1,1656 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>AquaLogic — Phòng Làm Việc Kỹ Sư (PLC · CNC · EN/JP)</title>
+<style>
+  :root {
+    --bg: #071318;
+    --bg-deep: #040d11;
+    --panel: rgba(13, 27, 34, 0.92);
+    --panel-2: rgba(18, 38, 48, 0.85);
+    --line: rgba(148, 226, 238, 0.16);
+    --text: #eef6f7;
+    --dim: #8fb1b9;
+    --emerald: #10b981;
+    --cyan: #22d3ee;
+    --amber: #f59e0b;
+    --coral: #f43f5e;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    overflow: hidden;
+  }
+  .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .c-emerald { color: var(--emerald); }
+  .c-cyan { color: var(--cyan); }
+  .c-amber { color: var(--amber); }
+  .c-coral { color: var(--coral); }
+  .c-dim { color: var(--dim); }
+
+  body.hide-furi ruby rt { display: none; }
+  ruby rt { font-size: 9.5px; color: #6ee7b7; font-weight: 600; }
+
+  /* App Shell */
+  .app-shell {
+    display: flex; flex-direction: column;
+    width: 100vw; height: 100vh; overflow: hidden;
+  }
+
+  /* Top Bar */
+  .topbar {
+    flex-shrink: 0;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 14px;
+    background: rgba(7, 19, 24, 0.96);
+    border-bottom: 1px solid var(--line);
+    z-index: 20;
+  }
+  .brand-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .brand-title {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 10px; border-radius: 10px;
+    background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.42);
+    font-size: 12.5px; font-weight: 800; color: #a7f3d0;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+  }
+  .xp-mini {
+    width: 54px; height: 6px; border-radius: 99px;
+    background: rgba(255,255,255,0.12); overflow: hidden; display: inline-block;
+  }
+  .xp-mini-fill { height: 100%; background: linear-gradient(90deg, #22d3ee, #10b981); transition: width 0.25s ease; }
+
+  .nav-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+  /* Buttons */
+  .btn {
+    background: rgba(20, 42, 52, 0.92);
+    color: var(--text);
+    border: 1px solid rgba(148, 226, 238, 0.22);
+    border-radius: 9px;
+    padding: 7px 11px;
+    font-size: 12px; font-weight: 700;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { background: rgba(30, 62, 76, 0.98); border-color: rgba(34, 211, 238, 0.52); }
+  .btn:active:not(:disabled) { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .btn-emerald {
+    background: linear-gradient(135deg, #059669, #10b981);
+    border-color: #34d399; color: #031510; font-weight: 800;
+  }
+  .btn-amber { background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.5); color: #fcd34d; }
+  .btn-cyan  { background: rgba(34, 211, 238, 0.15); border-color: rgba(34, 211, 238, 0.45); color: #67e8f9; }
+  .btn-coral { background: rgba(244, 63, 94, 0.18); border-color: rgba(244, 63, 94, 0.5); color: #fda4af; }
+  .btn-active { background: rgba(16, 185, 129, 0.28) !important; border-color: var(--emerald) !important; color: #a7f3d0 !important; }
+  .btn-sm { padding: 4px 8px; font-size: 11px; border-radius: 7px; }
+
+  /* Workspace Views */
+  .desk-container {
+    flex: 1; min-height: 0; position: relative; overflow: hidden;
+  }
+  .desk-view {
+    display: none; width: 100%; height: 100%;
+    padding: 12px; gap: 12px; overflow: hidden;
+  }
+  .desk-view.active { display: grid; grid-template-columns: 1.08fr 1fr; }
+
+  .pane {
+    display: flex; flex-direction: column; gap: 10px;
+    min-height: 0; overflow-y: auto;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px; padding: 12px;
+  }
+  .card {
+    background: rgba(255,255,255,0.035);
+    border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 11px; padding: 10px 12px;
+  }
+  .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .tag {
+    display: inline-block; padding: 2px 7px; border-radius: 6px;
+    font-size: 10.5px; font-weight: 700;
+  }
+  .tag-green { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); }
+  .tag-amber { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
+  .tag-coral { background: rgba(244, 63, 94, 0.2); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.4); }
+  .tag-cyan  { background: rgba(34, 211, 238, 0.2); color: #67e8f9; border: 1px solid rgba(34, 211, 238, 0.4); }
+
+  /* Form Elements & Code Editors */
+  select, input[type="text"], input[type="number"], textarea {
+    background: #051015; color: var(--text);
+    border: 1px solid rgba(148, 226, 238, 0.25);
+    border-radius: 9px; padding: 8px 10px;
+    font-size: 12.5px; font-family: inherit;
+    outline: none;
+  }
+  select:focus, input:focus, textarea:focus { border-color: var(--cyan); }
+  .code-editor {
+    width: 100%; flex: 1; min-height: 170px; resize: none;
+    background: #040d12; color: #bae6fd;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px; line-height: 1.55; tab-size: 2;
+  }
+  code {
+    background: rgba(34, 211, 238, 0.14); color: #67e8f9;
+    padding: 1px 5px; border-radius: 5px;
+    font-family: ui-monospace, monospace; font-size: 11.5px;
+  }
+
+  /* Canvas Wrappers */
+  .canvas-box {
+    width: 100%; flex: 1; min-height: 210px;
+    background: var(--bg-deep);
+    border: 1px solid rgba(34, 211, 238, 0.22);
+    border-radius: 12px; overflow: hidden; position: relative;
+  }
+  .canvas-box canvas { width: 100%; height: 100%; display: block; }
+
+  /* Flowchart Builder */
+  .flow-palette { display: flex; flex-wrap: wrap; gap: 6px; }
+  .flow-chain {
+    flex: 1; min-height: 165px; overflow-y: auto;
+    background: #051015; border: 1px dashed rgba(148, 226, 238, 0.25);
+    border-radius: 10px; padding: 10px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .flow-node {
+    padding: 7px 14px; font-size: 11.5px; font-weight: 700; text-align: center;
+    max-width: 92%;
+  }
+  .flow-start, .flow-end {
+    border-radius: 999px; background: rgba(16, 185, 129, 0.18);
+    border: 1.5px solid #34d399; color: #a7f3d0;
+  }
+  .flow-dec {
+    border-radius: 8px; background: rgba(245, 158, 11, 0.16);
+    border: 1.5px solid #fbbf24; color: #fde68a;
+  }
+  .flow-proc {
+    border-radius: 6px; background: rgba(34, 211, 238, 0.16);
+    border: 1.5px solid #38bdf8; color: #bae6fd;
+  }
+  .flow-arrow { color: var(--dim); font-size: 13px; line-height: 1; }
+
+  /* Quick Code Snippet Chips */
+  .snippet-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .snip-btn {
+    padding: 3px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700;
+    background: rgba(34, 211, 238, 0.1); border: 1px solid rgba(34, 211, 238, 0.28);
+    color: #a5f3fc; cursor: pointer; font-family: ui-monospace, monospace;
+  }
+  .snip-btn:hover { background: rgba(34, 211, 238, 0.24); }
+
+  /* Pomodoro Circle */
+  .pomo-ring-wrap {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 8px 0; gap: 8px;
+  }
+  .pomo-svg-box { position: relative; width: 152px; height: 152px; }
+  .pomo-time-overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+  }
+
+  /* Toast */
+  #toastBanner {
+    position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 80;
+    padding: 9px 16px; border-radius: 12px;
+    background: rgba(7, 22, 29, 0.96); border: 1px solid rgba(34, 211, 238, 0.55);
+    color: #e0f2fe; font-size: 12px; font-weight: 700; text-align: center;
+    max-width: min(92vw, 560px); pointer-events: none;
+    opacity: 0; transition: opacity 0.2s ease;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.55);
+  }
+  #toastBanner.show { opacity: 1; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 90;
+    background: rgba(3, 10, 14, 0.76); backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center; padding: 14px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: min(520px, 95vw); max-height: 88vh; overflow-y: auto;
+    background: #0e1e26; border: 1px solid rgba(148, 226, 238, 0.28);
+    border-radius: 16px; padding: 16px 18px;
+    box-shadow: 0 22px 60px rgba(0,0,0,0.68);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .close-btn {
+    width: 30px; height: 30px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(255,255,255,0.06); color: var(--text); cursor: pointer; font-size: 15px;
+  }
+
+  /* Responsive Tablet / Mobile */
+  @media (max-width: 920px) {
+    html, body { overflow: auto; }
+    .app-shell { height: auto; min-height: 100vh; overflow: visible; }
+    .desk-container { overflow: visible; }
+    .desk-view.active { grid-template-columns: 1fr; height: auto; overflow: visible; }
+    .pane { overflow: visible; }
+    .canvas-box { height: 240px; flex: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- TOP HEADER -->
+  <header class="topbar">
+    <div class="brand-row">
+      <button class="btn btn-cyan btn-sm" id="btnBackHub" style="display:none" onclick="backToHub()">⬅ Sân Tổng</button>
+      <div class="brand-title">🖥 Phòng Làm Việc Kỹ Sư</div>
+      <span class="pill c-amber mono">💰 <b id="uiMoney">260k</b></span>
+      <span class="pill c-cyan mono">
+        🎖 <b id="uiLevel">LV.1</b>
+        <span class="xp-mini"><span id="uiXpFill" class="xp-mini-fill" style="width:20%"></span></span>
+      </span>
+      <span class="pill c-emerald mono">✅ <b id="uiSolvedCnt">0</b> bài</span>
+    </div>
+
+    <nav class="nav-group">
+      <button class="btn btn-active" id="nav_plc" onclick="switchDesk('plc')">⚡ PLC (Code / Lưu đồ)</button>
+      <button class="btn" id="nav_cnc" onclick="switchDesk('cnc')">🛠 CNC (G-Code)</button>
+      <button class="btn" id="nav_lang" onclick="switchDesk('lang')">🌐 EN / JP</button>
+      <button class="btn" id="nav_tasks" onclick="switchDesk('tasks')">⏱ Việc Tự Tạo & Pomodoro</button>
+      <button class="btn" id="btnSound" onclick="toggleSound()" title="Bật/tắt âm thanh">🔊</button>
+    </nav>
+  </header>
+
+  <main class="desk-container">
+    <!-- ==================== DESK 1: PLC CODING & FLOWCHART ==================== -->
+    <section id="view_plc" class="desk-view active">
+      <!-- Left: Problem + Interactive Plant Simulation -->
+      <div class="pane">
+        <div class="row-between">
+          <b class="c-emerald" style="font-size:13.5px">⚡ Xưởng Lập Trình PLC (OB1)</b>
+          <select id="plcProblemSelect" onchange="selectPlcProblem(Number(this.value))" style="max-width:65%"></select>
+        </div>
+
+        <div id="plcProblemDesc" class="card" style="font-size:12px;line-height:1.55"></div>
+
+        <!-- Live Interactive Plant Canvas -->
+        <div class="canvas-box">
+          <canvas id="plcPlantCanvas"></canvas>
+        </div>
+
+        <!-- Live Sensor Test Controls -->
+        <div class="card">
+          <div class="row-between" style="margin-bottom:6px">
+            <b class="c-cyan" style="font-size:11.5px">🎛 Bảng Giả Lập Cảm Biến Đầu Vào (Test Mô Hình)</b>
+            <span id="plcSimStatusBadge" class="tag tag-amber mono">CHƯA NẠP LOGIC</span>
+          </div>
+          <div id="plcSensorControls" class="row-between" style="font-size:11.5px"></div>
+        </div>
+      </div>
+
+      <!-- Right: Code ST Editor OR Flowchart Builder -->
+      <div class="pane">
+        <div class="row-between">
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-sm btn-active" id="btnPlcModeCode" onclick="setPlcWorkMode('code')">💻 Viết Code ST</button>
+            <button class="btn btn-sm" id="btnPlcModeFlow" onclick="setPlcWorkMode('flow')">🧩 Ghép Lưu Đồ</button>
+          </div>
+          <button class="btn btn-sm btn-amber" onclick="insertPlcHint()">💡 Gợi ý mẫu</button>
+        </div>
+
+        <!-- Sub-panel A: Structured Text Code -->
+        <div id="plcSubCode" style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0">
+          <div class="snippet-row">
+            <button class="snip-btn" onclick="insertPlcSnippet('IF ')">IF</button>
+            <button class="snip-btn" onclick="insertPlcSnippet(' AND ')">AND</button>
+            <button class="snip-btn" onclick="insertPlcSnippet(' NOT ')">NOT</button>
+            <button class="snip-btn" onclick="insertPlcSnippet(' THEN\n  ')">THEN</button>
+            <button class="snip-btn" onclick="insertPlcSnippet('ELSIF ')">ELSIF</button>
+            <button class="snip-btn" onclick="insertPlcSnippet(' := TRUE;\n')">:= TRUE;</button>
+            <button class="snip-btn" onclick="insertPlcSnippet(' := FALSE;\n')">:= FALSE;</button>
+            <button class="snip-btn" onclick="insertPlcSnippet('END_IF;\n')">END_IF;</button>
+          </div>
+          <textarea id="plcCodeEditor" class="code-editor" spellcheck="false"></textarea>
+          <div id="plcGradeOutput" class="card" style="font-size:11.5px;line-height:1.45"></div>
+          <div class="row-between">
+            <button class="btn" onclick="selectPlcProblem(state.plcIdx)">↺ Đặt lại code</button>
+            <button class="btn btn-emerald" onclick="runAndGradePlcCode()">▶ Chạy & Chấm Điểm PLC</button>
+          </div>
+        </div>
+
+        <!-- Sub-panel B: Flowchart Builder -->
+        <div id="plcSubFlow" style="display:none;flex-direction:column;gap:8px;flex:1;min-height:0">
+          <div style="font-size:11.5px" class="c-dim">Chọn từng khối bên dưới theo đúng thứ tự từ <b>Bắt đầu</b> đến <b>Kết thúc</b>:</div>
+          <div id="flowBlockPalette" class="flow-palette"></div>
+          <div id="flowCanvasChain" class="flow-chain"></div>
+          <div id="flowGradeOutput" class="card" style="font-size:11.5px;line-height:1.45"></div>
+          <div class="row-between">
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-sm" onclick="undoFlowBlock()">↩ Lùi 1 bước</button>
+              <button class="btn btn-sm btn-coral" onclick="clearFlowchart()">🗑 Xóa hết</button>
+            </div>
+            <button class="btn btn-emerald" onclick="gradeFlowchart()">✅ Chấm Lưu Đồ</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== DESK 2: CNC DRAWING & G-CODE ==================== -->
+    <section id="view_cnc" class="desk-view">
+      <!-- Left: Technical Drawing & Live Toolpath Canvas -->
+      <div class="pane">
+        <div class="row-between">
+          <b class="c-cyan" style="font-size:13.5px">🛠 Bản Vẽ Phay CNC & Đường Chạy Dao</b>
+          <select id="cncProblemSelect" onchange="selectCncProblem(Number(this.value))" style="max-width:60%"></select>
+        </div>
+        <div id="cncProblemDesc" class="card" style="font-size:12px;line-height:1.5"></div>
+        <div class="canvas-box">
+          <canvas id="cncCanvas"></canvas>
+        </div>
+        <div class="row-between card" style="padding:7px 10px;font-size:11px">
+          <span>
+            <span class="c-emerald">--- Nét đứt xanh:</span> Bản vẽ chuẩn ·
+            <span class="c-coral">— Đỏ:</span> G00 chạy nhanh ·
+            <span class="c-amber">— Vàng:</span> G01/G02 cắt
+          </span>
+          <b id="cncCoordReadout" class="mono c-cyan">DAO: X0.0 Y0.0</b>
+        </div>
+      </div>
+
+      <!-- Right: G-Code Editor & Quick Reference -->
+      <div class="pane">
+        <div class="row-between">
+          <b class="c-amber" style="font-size:13px">💻 Trình Soạn Thảo G-Code (ISO / Fanuc)</b>
+          <div style="display:flex;gap:5px">
+            <button class="btn btn-sm btn-amber" onclick="insertCncHint()">💡 Nạp mẫu chuẩn</button>
+            <button class="btn btn-sm" onclick="resetCncSample()">↺ Đặt lại</button>
+          </div>
+        </div>
+
+        <div class="snippet-row">
+          <button class="snip-btn" onclick="insertCncSnippet('G00 X0 Y0\n')">G00 (Nhanh)</button>
+          <button class="snip-btn" onclick="insertCncSnippet('G01 X50 Y50 F220\n')">G01 (Thẳng)</button>
+          <button class="snip-btn" onclick="insertCncSnippet('G02 X80 Y40 R20\n')">G02 (Cung CW)</button>
+          <button class="snip-btn" onclick="insertCncSnippet('G03 X40 Y60 R20\n')">G03 (Cung CCW)</button>
+          <button class="snip-btn" onclick="insertCncSnippet('M30\n')">M30 (Kết)</button>
+        </div>
+
+        <textarea id="cncCodeEditor" class="code-editor" spellcheck="false"></textarea>
+        <div id="cncGradeOutput" class="card" style="font-size:11.5px;line-height:1.45"></div>
+        <div class="row-between">
+          <span class="c-dim" style="font-size:11px">Đơn vị: mm (G21) · Tọa độ tuyệt đối (G90)</span>
+          <button class="btn btn-emerald" onclick="runAndGradeCnc()">▶ Chạy Dao & Chấm Bản Vẽ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== DESK 3: TECHNICAL EN / JP STUDIO ==================== -->
+    <section id="view_lang" class="desk-view">
+      <!-- Left: Scenarios & Quiz -->
+      <div class="pane">
+        <div class="row-between">
+          <b class="c-cyan" style="font-size:13.5px">🌐 Tình Huống Công Xưởng & Trắc Nghiệm EN/JP</b>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-sm" id="btnFuri" onclick="toggleFurigana()">ふりがな: BẬT</button>
+            <button class="btn btn-sm" id="btnArLens" onclick="toggleArLens()">👓 Kính AR: TẮT</button>
+          </div>
+        </div>
+
+        <div id="langScenariosBox" style="display:flex;flex-direction:column;gap:8px"></div>
+        <div id="langQuizCard" class="card" style="border-color:rgba(34,211,238,0.4);background:rgba(34,211,238,0.06)"></div>
+      </div>
+
+      <!-- Right: Vocab Bank + Add User Vocab -->
+      <div class="pane">
+        <div class="row-between">
+          <b class="c-amber" style="font-size:13.5px">📚 Sổ Từ Vựng Kỹ Thuật (Bấm 🔊 để nghe)</b>
+          <span id="vocabCountTag" class="tag tag-cyan mono">0 từ</span>
+        </div>
+
+        <!-- Add Personal Vocab Form -->
+        <div class="card" style="display:flex;flex-direction:column;gap:7px">
+          <b class="c-emerald" style="font-size:11.5px">➕ Đưa từ vựng bạn đang học ngoài đời vào game:</b>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+            <input type="text" id="inpVocabWord" placeholder="Từ vựng (VD: Spindle / 旋盤)" />
+            <select id="inpVocabLang">
+              <option value="en-US">🇬🇧 Tiếng Anh (EN)</option>
+              <option value="ja-JP">🇯🇵 Tiếng Nhật (JP)</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:6px">
+            <input type="text" id="inpVocabMean" placeholder="Nghĩa tiếng Việt (VD: Trục chính máy CNC)" style="flex:1" />
+            <button class="btn btn-emerald btn-sm" onclick="addUserVocab()">+ Thêm</button>
+          </div>
+        </div>
+
+        <div id="langVocabList" style="display:flex;flex-direction:column;gap:7px;overflow-y:auto;flex:1;min-height:0"></div>
+      </div>
+    </section>
+
+    <!-- ==================== DESK 4: CUSTOM TASKS & POMODORO ==================== -->
+    <section id="view_tasks" class="desk-view">
+      <!-- Left: Pomodoro + Create New Task -->
+      <div class="pane">
+        <div class="row-between">
+          <b class="c-emerald" style="font-size:13.5px">⏱ Đồng Hồ Tập Trung Pomodoro</b>
+          <span id="pomoStatusTag" class="tag tag-cyan">Sẵn sàng</span>
+        </div>
+
+        <div class="card pomo-ring-wrap">
+          <div class="pomo-svg-box">
+            <svg width="152" height="152" viewBox="0 0 152 152">
+              <circle cx="76" cy="76" r="66" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="9"></circle>
+              <circle id="pomoProgressCircle" cx="76" cy="76" r="66" fill="none" stroke="#10b981" stroke-width="9"
+                stroke-linecap="round" stroke-dasharray="414.69" stroke-dashoffset="0"
+                transform="rotate(-90 76 76)"></circle>
+            </svg>
+            <div class="pomo-time-overlay">
+              <div id="pomoClockTxt" class="mono" style="font-size:28px;font-weight:900">25:00</div>
+              <div class="c-dim" style="font-size:10.5px">Hoàn thành +20k</div>
+            </div>
+          </div>
+          <div id="pomoActiveTaskName" class="c-amber" style="font-size:12px;font-weight:700;text-align:center">Chưa chọn việc cụ thể — hãy chọn ở danh sách bên phải</div>
+          <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px">
+            <button class="btn btn-emerald" id="btnPomoStart" onclick="togglePomodoro()">▶ Bắt đầu</button>
+            <button class="btn btn-sm" onclick="resetPomodoro(25)">25p</button>
+            <button class="btn btn-sm" onclick="resetPomodoro(15)">15p</button>
+            <button class="btn btn-sm btn-cyan" onclick="resetPomodoro(5)">5p Nghỉ</button>
+          </div>
+        </div>
+
+        <!-- Add Custom Real-life Task -->
+        <div class="card" style="display:flex;flex-direction:column;gap:8px">
+          <b class="c-cyan" style="font-size:12.5px">➕ Tạo Công Việc / Bài Tập Thực Tế Của Bạn</b>
+          <input type="text" id="newTaskTitle" placeholder="VD: Ôn 20 từ vựng N4 / Vẽ mạch khởi động từ..." />
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <select id="newTaskCat">
+              <option value="PLC">⚡ PLC</option>
+              <option value="CNC">🛠 CNC</option>
+              <option value="EN/JP">🌐 EN / JP</option>
+              <option value="Khác">📘 Công việc khác</option>
+            </select>
+            <select id="newTaskReward">
+              <option value="50">Mức dễ (+50k)</option>
+              <option value="80" selected>Mức vừa (+80k)</option>
+              <option value="120">Mức khó (+120k)</option>
+              <option value="180">Dự án lớn (+180k)</option>
+            </select>
+          </div>
+          <button class="btn btn-emerald" onclick="addCustomTask()">✓ Thêm vào danh sách việc</button>
+        </div>
+      </div>
+
+      <!-- Right: Task List -->
+      <div class="pane">
+        <div class="row-between">
+          <b class="c-amber" style="font-size:13.5px">📋 Danh Sách Công Việc & Nghiệm Thu Lương</b>
+          <span id="taskDoneStat" class="tag tag-green mono">0/0 hoàn thành</span>
+        </div>
+        <div id="customTaskList" style="display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex:1;min-height:0"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- TOAST -->
+<div id="toastBanner"></div>
+
+<!-- MODAL: SUBMIT CUSTOM TASK -->
+<div id="modalSubmitTask" class="modal-backdrop" onclick="if(event.target===this)closeSubmitModal()">
+  <div class="modal-card">
+    <div class="row-between">
+      <b class="c-emerald" style="font-size:15px">💰 Nghiệm Thu Hoàn Thành Công Việc</b>
+      <button class="close-btn" onclick="closeSubmitModal()">✕</button>
+    </div>
+    <div id="submitTaskTitle" style="font-size:13px;font-weight:700" class="c-amber"></div>
+    <label class="c-dim" style="font-size:11.5px">Ghi chú kết quả / điều bạn vừa học được (tùy chọn):</label>
+    <textarea id="submitTaskNote" rows="3" placeholder="VD: Đã hiểu cách dùng lệnh G02 và nhớ 15 từ vựng mới..."></textarea>
+    <div style="display:flex;justify-content:flex-end;gap:8px">
+      <button class="btn" onclick="closeSubmitModal()">Hủy</button>
+      <button class="btn btn-emerald" onclick="confirmSubmitTask()">✅ Xác nhận & Nhận lương</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  /* ==================== 1. SAFE AUDIO, SPEECH & CANVAS HELPERS ==================== */
+  const SFX = {
+    ctx: null,
+    enabled: true,
+    ensure() {
+      if (!this.enabled) return null;
+      try {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        return this.ctx;
+      } catch (e) { return null; }
+    },
+    tone(freq, type, dur, vol) {
+      const c = this.ensure();
+      if (!c) return;
+      try {
+        const now = c.currentTime;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(vol || 0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain); gain.connect(c.destination);
+        osc.start(now); osc.stop(now + dur);
+      } catch (e) {}
+    },
+    click() { this.tone(620, 'triangle', 0.04, 0.04); },
+    err() { this.tone(220, 'sawtooth', 0.16, 0.05); },
+    success() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        setTimeout(() => this.tone(f, 'triangle', 0.14, 0.055), i * 65);
+      });
+    }
+  };
+
+  function speak(text, lang) {
+    try {
+      if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = lang || 'en-US';
+      u.rate = 0.92;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  window.speak = speak;
+
+  function roundRectPath(g, x, y, w, h, r) {
+    const rr = Math.min(r || 0, w / 2, h / 2);
+    g.beginPath();
+    g.moveTo(x + rr, y);
+    g.arcTo(x + w, y, x + w, y + h, rr);
+    g.arcTo(x + w, y + h, x, y + h, rr);
+    g.arcTo(x, y + h, x, y, rr);
+    g.arcTo(x, y, x + w, y, rr);
+    g.closePath();
+  }
+
+  /* ==================== 2. DATABASES (PLC, CNC, VOCAB) ==================== */
+  const PLC_PROBLEMS = [
+    {
+      id: 'plc1',
+      title: 'Bài 1 (+75k): Băng tải & Xi-lanh phân loại cá',
+      reward: 75,
+      xp: 40,
+      type: 'conveyor',
+      desc: 'Khi nút Start <code>I0.0 = TRUE</code> và cảm biến cuối băng <code>NOT I0.1</code> thì chạy băng tải <code>Q0.0 := TRUE</code>. Khi cảm biến kích cỡ <code>I0.2 = TRUE</code> thì kích xi-lanh đẩy <code>Q0.1 := TRUE</code>.',
+      starterCode: `IF I0.0 AND NOT I0.1 THEN\n  Q0.0 := TRUE;\n  // Thêm điều kiện cảm biến I0.2 kích Q0.1:\n  \nELSE\n  Q0.0 := FALSE;\n  Q0.1 := FALSE;\nEND_IF;`,
+      hintCode: `IF I0.0 AND NOT I0.1 THEN\n  Q0.0 := TRUE;\n  IF I0.2 THEN\n    Q0.1 := TRUE;\n  ELSE\n    Q0.1 := FALSE;\n  END_IF;\nELSE\n  Q0.0 := FALSE;\n  Q0.1 := FALSE;\nEND_IF;`,
+      flowBlocks: [
+        { id: 'f1', type: 'start', label: 'Bắt đầu chu trình OB1' },
+        { id: 'f2', type: 'dec',   label: 'I0.0 = 1 và I0.1 = 0 ?' },
+        { id: 'f3', type: 'proc',  label: 'Bật băng tải Q0.0 := TRUE' },
+        { id: 'f4', type: 'dec',   label: 'Cảm biến cỡ I0.2 = 1 ?' },
+        { id: 'f5', type: 'proc',  label: 'Kích xi-lanh đẩy Q0.1 := TRUE' },
+        { id: 'f6', type: 'end',   label: 'Kết thúc vòng quét' }
+      ],
+      gradeCode(code) {
+        const u = code.toUpperCase();
+        return u.includes('IF') && u.includes('I0.0') && u.includes('I0.1') && u.includes('Q0.0') && u.includes('I0.2') && u.includes('Q0.1');
+      }
+    },
+    {
+      id: 'plc2',
+      title: 'Bài 2 (+95k): Trạm pha vi sinh tự động (LEVEL)',
+      reward: 95,
+      xp: 55,
+      type: 'mixer',
+      desc: 'Khi mực bồn <code>LEVEL &lt; 40</code> thì mở van cấp <code>Q0.2 := TRUE</code> và bơm vi sinh <code>Q0.3 := TRUE</code>. Khi <code>LEVEL &gt;= 80</code> thì đóng <code>Q0.2, Q0.3</code> và bật cánh khuấy <code>Q0.4 := TRUE</code>.',
+      starterCode: `IF LEVEL < 40 THEN\n  Q0.2 := TRUE;\n  // Bật thêm bơm vi sinh Q0.3:\n  \nELSIF LEVEL >= 80 THEN\n  // Đóng Q0.2, Q0.3 và bật cánh khuấy Q0.4:\n  \nEND_IF;`,
+      hintCode: `IF LEVEL < 40 THEN\n  Q0.2 := TRUE;\n  Q0.3 := TRUE;\n  Q0.4 := FALSE;\nELSIF LEVEL >= 80 THEN\n  Q0.2 := FALSE;\n  Q0.3 := FALSE;\n  Q0.4 := TRUE;\nEND_IF;`,
+      flowBlocks: [
+        { id: 'm1', type: 'start', label: 'Đọc cảm biến mực LEVEL' },
+        { id: 'm2', type: 'dec',   label: 'LEVEL < 40% ?' },
+        { id: 'm3', type: 'proc',  label: 'Mở van Q0.2 & bơm vi sinh Q0.3' },
+        { id: 'm4', type: 'dec',   label: 'LEVEL >= 80% ?' },
+        { id: 'm5', type: 'proc',  label: 'Đóng Q0.2/Q0.3 & bật khuấy Q0.4' },
+        { id: 'm6', type: 'end',   label: 'Kết thúc vòng quét' }
+      ],
+      gradeCode(code) {
+        const u = code.toUpperCase();
+        return u.includes('40') && u.includes('Q0.2') && u.includes('Q0.3') && u.includes('80') && u.includes('Q0.4');
+      }
+    },
+    {
+      id: 'plc3',
+      title: 'Bài 3 (+120k): Tưới vườn rau thông minh (MOIST & RAIN)',
+      reward: 120,
+      xp: 70,
+      type: 'garden',
+      desc: 'Khi độ ẩm đất <code>MOIST &lt; 50</code> và trời không mưa <code>NOT RAIN</code> thì mở Van điện từ <code>Q0.5 := TRUE</code> và Bơm <code>Q0.0 := TRUE</code>. Ngược lại tắt cả hai.',
+      starterCode: `IF MOIST < 50 AND NOT RAIN THEN\n  // Mở van Q0.5 và bơm Q0.0:\n  \nELSE\n  Q0.5 := FALSE;\n  Q0.0 := FALSE;\nEND_IF;`,
+      hintCode: `IF MOIST < 50 AND NOT RAIN THEN\n  Q0.5 := TRUE;\n  Q0.0 := TRUE;\nELSE\n  Q0.5 := FALSE;\n  Q0.0 := FALSE;\nEND_IF;`,
+      flowBlocks: [
+        { id: 'g1', type: 'start', label: 'Đọc cảm biến ẩm MOIST & RAIN' },
+        { id: 'g2', type: 'dec',   label: 'MOIST < 50% và NOT RAIN ?' },
+        { id: 'g3', type: 'proc',  label: 'Mở Van Q0.5 & Bơm tưới Q0.0' },
+        { id: 'g4', type: 'proc',  label: 'Ngược lại ngắt Q0.5 & Q0.0' },
+        { id: 'g5', type: 'end',   label: 'Kết thúc vòng quét' }
+      ],
+      gradeCode(code) {
+        const u = code.toUpperCase();
+        return u.includes('MOIST') && u.includes('50') && u.includes('RAIN') && u.includes('Q0.5') && u.includes('Q0.0');
+      }
+    }
+  ];
+
+  const CNC_PROBLEMS = [
+    {
+      id: 'cnc1',
+      title: 'Bản vẽ 1 (+85k): Phay rãnh chữ L (100×80mm)',
+      reward: 85,
+      xp: 45,
+      w: 100, h: 80,
+      desc: 'Chạy nhanh tới <code>(X15, Y15)</code>, phay thẳng <code>G01</code> tới <code>(X15, Y65)</code> → <code>(X85, Y65)</code> → <code>(X85, Y45)</code>.',
+      segs: [
+        { type: 'G01', x1: 15, y1: 15, x2: 15, y2: 65 },
+        { type: 'G01', x1: 15, y1: 65, x2: 85, y2: 65 },
+        { type: 'G01', x1: 85, y1: 65, x2: 85, y2: 45 }
+      ],
+      starterCode: `G21 G90 G17\nM03 S1800\nG00 X15 Y15\nG01 X15 Y65 F250\n\nM30`,
+      hintCode: `G21 G90 G17\nM03 S1800\nG00 X15 Y15\nG01 X15 Y65 F250\nG01 X85 Y65\nG01 X85 Y45\nM30`
+    },
+    {
+      id: 'cnc2',
+      title: 'Bản vẽ 2 (+110k): Phay hốc bo cung tròn G02',
+      reward: 110,
+      xp: 60,
+      w: 100, h: 80,
+      desc: 'Từ <code>(X20, Y20)</code> phay lên <code>(X20, Y60)</code> → <code>(X60, Y60)</code> → cung tròn thuận kim đồng hồ <code>G02 X80 Y40 R20</code> → xuống <code>(X80, Y20)</code>.',
+      segs: [
+        { type: 'G01', x1: 20, y1: 20, x2: 20, y2: 60 },
+        { type: 'G01', x1: 20, y1: 60, x2: 60, y2: 60 },
+        { type: 'G02', x1: 60, y1: 60, x2: 80, y2: 40, r: 20 },
+        { type: 'G01', x1: 80, y1: 40, x2: 80, y2: 20 }
+      ],
+      starterCode: `G21 G90 G17\nM03 S2000\nG00 X20 Y20\nG01 X20 Y60 F220\nG01 X60 Y60\n\nM30`,
+      hintCode: `G21 G90 G17\nM03 S2000\nG00 X20 Y20\nG01 X20 Y60 F220\nG01 X60 Y60\nG02 X80 Y40 R20\nG01 X80 Y20\nM30`
+    },
+    {
+      id: 'cnc3',
+      title: 'Bản vẽ 3 (+130k): Phay khung kín chữ nhật (60×40mm)',
+      reward: 130,
+      xp: 75,
+      w: 100, h: 80,
+      desc: 'Chạy nhanh tới <code>(X20, Y20)</code>, phay kín 4 cạnh theo chiều kim đồng hồ: <code>(X20, Y60)</code> → <code>(X80, Y60)</code> → <code>(X80, Y20)</code> → quay về <code>(X20, Y20)</code>.',
+      segs: [
+        { type: 'G01', x1: 20, y1: 20, x2: 20, y2: 60 },
+        { type: 'G01', x1: 20, y1: 60, x2: 80, y2: 60 },
+        { type: 'G01', x1: 80, y1: 60, x2: 80, y2: 20 },
+        { type: 'G01', x1: 80, y1: 20, x2: 20, y2: 20 }
+      ],
+      starterCode: `G21 G90 G17\nM03 S2200\nG00 X20 Y20\nG01 X20 Y60 F240\n\nM30`,
+      hintCode: `G21 G90 G17\nM03 S2200\nG00 X20 Y20\nG01 X20 Y60 F240\nG01 X80 Y60\nG01 X80 Y20\nG01 X20 Y20\nM30`
+    }
+  ];
+
+  const DEFAULT_VOCAB = [
+    { word: 'Interlock', read: '/ˈɪntərlɒk/', lang: 'en-US', meaning: 'Khóa liên động an toàn giữa các thiết bị' },
+    { word: 'Feed Rate (F)', read: '/fiːd reɪt/', lang: 'en-US', meaning: 'Tốc độ tiến dao cắt CNC (mm/phút)' },
+    { word: 'Solenoid Valve', read: '/ˈsoʊlənɔɪd vælv/', lang: 'en-US', meaning: 'Van điện từ đóng/mở dòng nước tự động' },
+    { word: 'Spindle Speed (S)', read: '/ˈspɪndl spiːd/', lang: 'en-US', meaning: 'Tốc độ quay trục chính máy CNC (vòng/phút)' },
+    { word: '図面 (ずめん)', read: 'Zumen', lang: 'ja-JP', meaning: 'Bản vẽ kỹ thuật cơ khí / điện' },
+    { word: '自動運転 (じどううんてん)', read: 'Jidō unten', lang: 'ja-JP', meaning: 'Vận hành tự động (Auto mode)' },
+    { word: '非常停止 (ひじょうていし)', read: 'Hijō teishi', lang: 'ja-JP', meaning: 'Dừng khẩn cấp (E-STOP)' },
+    { word: '水換え (みずかえ)', read: 'Mizukae', lang: 'ja-JP', meaning: 'Thay nước định kỳ cho bể cá' }
+  ];
+  /* ==================== 3. STATE & PERSISTENCE (SHARED HUB BRIDGE) ==================== */
+  const STORAGE_KEY = 'aqualogic_workspace_v2';
+  const SHARED_KEY = 'aqualogic_shared_v1';
+  const state = {
+    activeDesk: 'plc',
+    money: 260,
+    xp: 25,
+    level: 1,
+    solvedIds: [],
+    furigana: true,
+    arLens: false,
+
+    // PLC state
+    plcIdx: 0,
+    plcWorkMode: 'code',
+    plcSimActive: false,
+    plcI00: true,
+    plcI01: false,
+    plcI02: false,
+    plcLevel: 32,
+    plcMoist: 38,
+    plcRain: false,
+    selectedFlowIds: [],
+
+    // CNC state
+    cncIdx: 0,
+    cncUserMoves: [],
+    cncAnimProg: 1,
+
+    // Lang state
+    vocab: [...DEFAULT_VOCAB],
+    quizIdx: 0,
+
+    // Pomodoro & Tasks
+    pomoTotalSec: 25 * 60,
+    pomoSec: 25 * 60,
+    pomoRunning: false,
+    activeTaskId: null,
+    submittingTaskId: null,
+    tasks: [
+      { id: 't1', title: 'Giải Bài 1 PLC: Băng tải & Xi-lanh phân loại', cat: 'PLC', reward: 75, done: false },
+      { id: 't2', title: 'Code CNC Bản vẽ 1: Phay rãnh chữ L', cat: 'CNC', reward: 85, done: false },
+      { id: 't3', title: 'Ôn 5 câu thuật ngữ kỹ thuật EN-JP', cat: 'EN/JP', reward: 50, done: false }
+    ]
+  };
+  window.state = state;
+
+  function saveState() {
+    try {
+      if (window.localStorage) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          money: state.money, xp: state.xp, level: state.level,
+          solvedIds: state.solvedIds, tasks: state.tasks, vocab: state.vocab
+        }));
+        const shared = JSON.parse(localStorage.getItem(SHARED_KEY) || '{}') || {};
+        shared.money = Math.round(state.money);
+        shared.level = state.level;
+        shared.xp = state.xp;
+        shared.updatedAt = Date.now();
+        localStorage.setItem(SHARED_KEY, JSON.stringify(shared));
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'AQUALOGIC_SYNC' }, '*');
+        }
+      }
+    } catch (e) {}
+  }
+
+  function loadState() {
+    try {
+      if (!window.localStorage) return;
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (raw) {
+        if (typeof raw.money === 'number') state.money = raw.money;
+        if (typeof raw.xp === 'number') state.xp = raw.xp;
+        if (typeof raw.level === 'number') state.level = raw.level;
+        if (Array.isArray(raw.solvedIds)) state.solvedIds = raw.solvedIds;
+        if (Array.isArray(raw.tasks) && raw.tasks.length) state.tasks = raw.tasks;
+        if (Array.isArray(raw.vocab) && raw.vocab.length) state.vocab = raw.vocab;
+      }
+      const shared = JSON.parse(localStorage.getItem(SHARED_KEY) || 'null');
+      if (shared) {
+        if (typeof shared.money === 'number' && !isNaN(shared.money)) state.money = shared.money;
+        if (typeof shared.level === 'number') state.level = shared.level;
+        if (typeof shared.xp === 'number') state.xp = shared.xp;
+      }
+    } catch (e) {}
+  }
+
+  window.backToHub = function() {
+    saveState();
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'AQUALOGIC_BACK' }, '*');
+    } else {
+      window.location.href = 'index.html';
+    }
+  };
+
+  // Listen for live updates from the Hub or other AquaLogic modules
+  window.addEventListener('storage', ev => {
+    if (ev.key === SHARED_KEY) {
+      loadState();
+      syncTopHud();
+    }
+  });
+
+  function gainRewards(moneyAdd, xpAdd, solvedKey) {
+    if (solvedKey && state.solvedIds.includes(solvedKey)) {
+      showToast('✅ Chính xác! Bài này bạn đã nhận lương rồi.', 2000);
+      return;
+    }
+    if (solvedKey) state.solvedIds.push(solvedKey);
+    state.money += moneyAdd;
+    state.xp += xpAdd;
+    while (state.xp >= state.level * 100) {
+      state.xp -= state.level * 100;
+      state.level++;
+      showToast(`🎖 THĂNG CẤP KỸ SƯ LV.${state.level}! (+${moneyAdd}k)`, 3200);
+    }
+    saveState();
+    syncTopHud();
+  }
+
+  let toastTimer = null;
+  function showToast(msg, dur) {
+    const el = document.getElementById('toastBanner');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), dur || 2600);
+  }
+
+  function syncTopHud() {
+    document.getElementById('uiMoney').textContent = `${Math.round(state.money)}k`;
+    document.getElementById('uiLevel').textContent = `LV.${state.level}`;
+    const pct = Math.min(100, Math.round((state.xp / (state.level * 100)) * 100));
+    document.getElementById('uiXpFill').style.width = `${pct}%`;
+    document.getElementById('uiSolvedCnt').textContent = state.solvedIds.length;
+  }
+
+  window.switchDesk = function(id) {
+    SFX.click();
+    state.activeDesk = id;
+    ['plc', 'cnc', 'lang', 'tasks'].forEach(k => {
+      document.getElementById(`nav_${k}`).classList.toggle('btn-active', k === id);
+      document.getElementById(`view_${k}`).classList.toggle('active', k === id);
+    });
+    if (id === 'plc') resizeCanvas('plcPlantCanvas');
+    if (id === 'cnc') { resizeCanvas('cncCanvas'); drawCncScene(state.cncAnimProg); }
+  };
+
+  window.toggleSound = function() {
+    SFX.enabled = !SFX.enabled;
+    document.getElementById('btnSound').textContent = SFX.enabled ? '🔊' : '🔇';
+  };
+
+  /* ==================== 4. DESK 1: PLC CODING, FLOWCHART & LIVE PLANT ==================== */
+  function initPlcView() {
+    const sel = document.getElementById('plcProblemSelect');
+    sel.innerHTML = PLC_PROBLEMS.map((p, i) => `<option value="${i}">${p.title}</option>`).join('');
+    selectPlcProblem(0);
+  }
+
+  window.selectPlcProblem = function(idx) {
+    state.plcIdx = idx;
+    state.plcSimActive = false;
+    state.selectedFlowIds = [];
+    const p = PLC_PROBLEMS[idx];
+    document.getElementById('plcProblemDesc').innerHTML = p.desc;
+    document.getElementById('plcCodeEditor').value = p.starterCode;
+    document.getElementById('plcGradeOutput').innerHTML = `Trạng thái: <b>Chưa chạy kiểm thử</b> · Thưởng: <b class="c-amber">+${p.reward}k</b> · <b class="c-cyan">+${p.xp} XP</b>.`;
+    document.getElementById('flowGradeOutput').innerHTML = `Xếp đúng ${p.flowBlocks.length} khối thuật toán để nhận <b class="c-amber">+${p.reward}k</b>.`;
+    updatePlcSimBadge();
+    renderPlcSensorControls();
+    renderFlowchartBuilder();
+  };
+
+  function updatePlcSimBadge() {
+    const el = document.getElementById('plcSimStatusBadge');
+    el.textContent = state.plcSimActive ? 'PLC ĐANG CHẠY LOGIC' : 'CHƯA NẠP LOGIC';
+    el.className = `tag mono ${state.plcSimActive ? 'tag-green' : 'tag-amber'}`;
+  }
+
+  function renderPlcSensorControls() {
+    const p = PLC_PROBLEMS[state.plcIdx];
+    const box = document.getElementById('plcSensorControls');
+    if (p.type === 'conveyor') {
+      box.innerHTML = `
+        <button class="btn btn-sm ${state.plcI00 ? 'btn-active' : ''}" onclick="togglePlcBool('plcI00')">I0.0 Start: ${state.plcI00 ? 'ON' : 'OFF'}</button>
+        <button class="btn btn-sm ${state.plcI01 ? 'btn-coral' : ''}" onclick="togglePlcBool('plcI01')">I0.1 Cuối băng: ${state.plcI01 ? 'ON' : 'OFF'}</button>
+        <button class="btn btn-sm ${state.plcI02 ? 'btn-amber' : ''}" onclick="togglePlcBool('plcI02')">I0.2 Cá đạt cỡ: ${state.plcI02 ? 'ON' : 'OFF'}</button>
+      `;
+    } else if (p.type === 'mixer') {
+      box.innerHTML = `
+        <span class="mono">Mực bồn <b>LEVEL = ${state.plcLevel}%</b></span>
+        <input type="range" min="10" max="95" value="${state.plcLevel}" oninput="setPlcSlider('plcLevel', Number(this.value))" style="flex:1;min-width:130px" />
+      `;
+    } else {
+      box.innerHTML = `
+        <span class="mono">Độ ẩm <b>MOIST = ${state.plcMoist}%</b></span>
+        <input type="range" min="15" max="90" value="${state.plcMoist}" oninput="setPlcSlider('plcMoist', Number(this.value))" style="flex:1;min-width:110px" />
+        <button class="btn btn-sm ${state.plcRain ? 'btn-cyan' : ''}" onclick="togglePlcBool('plcRain')">🌧 RAIN: ${state.plcRain ? 'ĐANG MƯA' : 'KHÔ'}</button>
+      `;
+    }
+  }
+
+  window.togglePlcBool = function(key) {
+    SFX.click();
+    state[key] = !state[key];
+    renderPlcSensorControls();
+  };
+  window.setPlcSlider = function(key, val) {
+    state[key] = val;
+    renderPlcSensorControls();
+  };
+
+  window.setPlcWorkMode = function(mode) {
+    SFX.click();
+    state.plcWorkMode = mode;
+    document.getElementById('btnPlcModeCode').classList.toggle('btn-active', mode === 'code');
+    document.getElementById('btnPlcModeFlow').classList.toggle('btn-active', mode === 'flow');
+    document.getElementById('plcSubCode').style.display = mode === 'code' ? 'flex' : 'none';
+    document.getElementById('plcSubFlow').style.display = mode === 'flow' ? 'flex' : 'none';
+  };
+
+  window.insertPlcSnippet = function(txt) {
+    SFX.click();
+    const ta = document.getElementById('plcCodeEditor');
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    ta.value = ta.value.slice(0, s) + txt + ta.value.slice(e);
+    ta.focus();
+    ta.selectionStart = ta.selectionEnd = s + txt.length;
+  };
+
+  window.insertPlcHint = function() {
+    SFX.click();
+    const p = PLC_PROBLEMS[state.plcIdx];
+    if (state.plcWorkMode === 'code') {
+      document.getElementById('plcCodeEditor').value = p.hintCode;
+      showToast('💡 Đã nạp code ST mẫu — bấm ▶ Chạy & Chấm Điểm PLC để kiểm thử!', 2200);
+    } else {
+      state.selectedFlowIds = p.flowBlocks.map(b => b.id);
+      renderFlowchartBuilder();
+      showToast('💡 Đã xếp mẫu lưu đồ chuẩn — bấm ✅ Chấm Lưu Đồ để xem!', 2200);
+    }
+  };
+
+  window.pickFlowBlock = function(fid) {
+    SFX.click();
+    if (!state.selectedFlowIds.includes(fid)) {
+      state.selectedFlowIds.push(fid);
+      renderFlowchartBuilder();
+    }
+  };
+  window.undoFlowBlock = function() {
+    SFX.click();
+    state.selectedFlowIds.pop();
+    renderFlowchartBuilder();
+  };
+  window.clearFlowchart = function() {
+    SFX.click();
+    state.selectedFlowIds = [];
+    renderFlowchartBuilder();
+  };
+
+  function renderFlowchartBuilder() {
+    const p = PLC_PROBLEMS[state.plcIdx];
+    const pal = document.getElementById('flowBlockPalette');
+    const chain = document.getElementById('flowCanvasChain');
+    const shuffled = [...p.flowBlocks].sort((a, b) => a.label.localeCompare(b.label));
+
+    pal.innerHTML = shuffled.map(blk => {
+      const used = state.selectedFlowIds.includes(blk.id);
+      const ico = (blk.type === 'start' || blk.type === 'end') ? '⬭' : blk.type === 'dec' ? '◇' : '▭';
+      return `<button class="btn btn-sm" ${used ? 'disabled' : ''} onclick="pickFlowBlock('${blk.id}')">${ico} ${blk.label}</button>`;
+    }).join('');
+
+    if (state.selectedFlowIds.length === 0) {
+      chain.innerHTML = `<div class="c-dim" style="padding:26px;text-align:center;font-size:11.5px">Bấm chọn từng khối thuật toán ở phía trên để xếp thành lưu đồ từ trên xuống dưới.</div>`;
+      return;
+    }
+    chain.innerHTML = state.selectedFlowIds.map((fid, i) => {
+      const blk = p.flowBlocks.find(b => b.id === fid);
+      const cls = blk.type === 'start' ? 'flow-start' : blk.type === 'end' ? 'flow-end' : blk.type === 'dec' ? 'flow-dec' : 'flow-proc';
+      return `${i > 0 ? '<div class="flow-arrow">↓</div>' : ''}<div class="flow-node ${cls}">${i + 1}. ${blk.label}</div>`;
+    }).join('');
+  }
+
+  window.runAndGradePlcCode = function() {
+    const p = PLC_PROBLEMS[state.plcIdx];
+    const code = document.getElementById('plcCodeEditor').value;
+    const out = document.getElementById('plcGradeOutput');
+    if (p.gradeCode(code)) {
+      state.plcSimActive = true;
+      updatePlcSimBadge();
+      SFX.success();
+      out.innerHTML = `<span class="c-emerald">✅ <b>CHƯƠNG TRÌNH HỢP LỆ!</b> Hãy thử gạt các cảm biến bên trái để xem mô hình phản ứng theo code của bạn.</span>`;
+      gainRewards(p.reward, p.xp, p.id);
+      showToast(`🎉 Giải đúng ${p.title}!`, 2600);
+    } else {
+      SFX.err();
+      out.innerHTML = `<span class="c-coral">❌ <b>Logic chưa đủ điều kiện đề bài:</b> Kiểm tra lại các biến cảm biến và ngõ ra <code>Q0.x</code> trong đề bài nhé!</span>`;
+    }
+  };
+
+  window.gradeFlowchart = function() {
+    const p = PLC_PROBLEMS[state.plcIdx];
+    const expected = p.flowBlocks.map(b => b.id);
+    const ok = state.selectedFlowIds.length === expected.length && state.selectedFlowIds.every((id, i) => id === expected[i]);
+    const out = document.getElementById('flowGradeOutput');
+    if (ok) {
+      state.plcSimActive = true;
+      updatePlcSimBadge();
+      SFX.success();
+      out.innerHTML = `<span class="c-emerald">✅ <b>LƯU ĐỒ CHÍNH XÁC!</b> Mô hình PLC đã kích hoạt theo lưu đồ của bạn.</span>`;
+      gainRewards(p.reward, p.xp, p.id + '_flow');
+      showToast(`🎉 Ghép lưu đồ chuẩn xác! (+${p.reward}k)`, 2600);
+    } else {
+      SFX.err();
+      out.innerHTML = `<span class="c-coral">❌ <b>Thứ tự chưa đúng</b> (đã ghép ${state.selectedFlowIds.length}/${expected.length} khối). Hãy kiểm tra lại luồng từ Bắt đầu → Kiểm tra điều kiện → Xử lý → Kết thúc.</span>`;
+    }
+  };
+
+  function drawPlcPlantScene(t) {
+    const c = document.getElementById('plcPlantCanvas');
+    if (!c) return;
+    const g = c.getContext('2d');
+    const w = c.clientWidth || 420, h = c.clientHeight || 210;
+    if (w < 10 || h < 10) return;
+
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = '#051217';
+    g.fillRect(0, 0, w, h);
+
+    // Subtle grid
+    g.strokeStyle = 'rgba(34, 211, 238, 0.06)';
+    g.lineWidth = 1;
+    for (let x = 0; x < w; x += 24) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+    for (let y = 0; y < h; y += 24) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+
+    const p = PLC_PROBLEMS[state.plcIdx];
+    const sim = state.plcSimActive;
+
+    if (p.type === 'conveyor') {
+      const q00 = sim && state.plcI00 && !state.plcI01;
+      const q01 = q00 && state.plcI02;
+      const beltY = h * 0.62;
+
+      g.fillStyle = '#162933';
+      g.strokeStyle = q00 ? '#10b981' : '#475569';
+      g.lineWidth = 2;
+      roundRectPath(g, 32, beltY, w - 64, 24, 12);
+      g.fill(); g.stroke();
+
+      // Rollers
+      for (let rx = 46; rx <= w - 46; rx += 38) {
+        g.save();
+        g.translate(rx, beltY + 12);
+        g.rotate(q00 ? t * 6 : 0);
+        g.strokeStyle = q00 ? '#34d399' : '#64748b';
+        g.beginPath(); g.arc(0, 0, 7, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.moveTo(-6, 0); g.lineTo(6, 0); g.stroke();
+        g.restore();
+      }
+
+      // Fish box moving on conveyor
+      const span = Math.max(80, w - 130);
+      const itemX = 48 + ((q00 ? t * 68 : 26) % span);
+      g.fillStyle = state.plcI02 ? '#f59e0b' : '#22d3ee';
+      roundRectPath(g, itemX, beltY - 22, 34, 20, 5);
+      g.fill();
+      g.fillStyle = '#041218';
+      g.font = '800 10px monospace';
+      g.fillText('FISH', itemX + 5, beltY - 8);
+
+      // Pneumatic pusher Q0.1
+      const cylX = w * 0.62;
+      const pushOut = q01 ? 26 : 0;
+      g.fillStyle = '#334155';
+      roundRectPath(g, cylX - 14, 24, 28, 34, 5);
+      g.fill();
+      g.fillStyle = q01 ? '#fbbf24' : '#94a3b8';
+      g.fillRect(cylX - 4, 58, 8, 18 + pushOut);
+      g.fillRect(cylX - 13, 76 + pushOut, 26, 8);
+
+      g.fillStyle = '#e2e8f0';
+      g.font = '700 11.5px monospace';
+      g.fillText(`Q0.0 Băng tải: ${q00 ? 'RUN' : 'STOP'}  |  Q0.1 Xi-lanh: ${q01 ? 'PUSH!' : 'IDLE'}`, 28, h - 16);
+    } else if (p.type === 'mixer') {
+      const q02 = sim && state.plcLevel < 40;
+      const q03 = q02;
+      const q04 = sim && state.plcLevel >= 80;
+
+      const tx = w * 0.28, ty = 30, tw = w * 0.44, th = h - 66;
+      g.strokeStyle = '#38bdf8';
+      g.lineWidth = 2.2;
+      roundRectPath(g, tx, ty, tw, th, 8);
+      g.stroke();
+
+      const fillH = Math.max(8, (state.plcLevel / 100) * (th - 6));
+      g.fillStyle = q03 ? 'rgba(16, 185, 129, 0.35)' : 'rgba(34, 211, 238, 0.28)';
+      g.fillRect(tx + 3, ty + th - fillH - 3, tw - 6, fillH);
+
+      // Mixer shaft & blades Q0.4
+      const mx = tx + tw * 0.5;
+      g.strokeStyle = q04 ? '#fbbf24' : '#64748b';
+      g.lineWidth = 3;
+      g.beginPath(); g.moveTo(mx, ty - 14); g.lineTo(mx, ty + th - 22); g.stroke();
+      const bladeW = q04 ? 14 + Math.abs(Math.sin(t * 14)) * 18 : 22;
+      g.beginPath(); g.moveTo(mx - bladeW, ty + th - 22); g.lineTo(mx + bladeW, ty + th - 22); g.stroke();
+
+      // Inflow pipe Q0.2
+      if (q02) {
+        g.fillStyle = '#34d399';
+        g.fillRect(tx + 14, ty - 12, 8, th - fillH + 14);
+      }
+
+      g.fillStyle = '#e0f2fe';
+      g.font = '700 11px monospace';
+      g.fillText(`LEVEL: ${state.plcLevel}% | Q0.2/Q0.3 Cấp: ${q02 ? 'ON' : 'OFF'} | Q0.4 Khuấy: ${q04 ? 'RUN' : 'OFF'}`, 22, h - 14);
+    } else {
+      const q05 = sim && state.plcMoist < 50 && !state.plcRain;
+      // Garden soil bed
+      const bx = 36, by = h * 0.56, bw = w - 72, bh = 44;
+      g.fillStyle = state.plcMoist < 50 ? '#5c4028' : '#2f3e2e';
+      g.strokeStyle = '#34d399';
+      g.lineWidth = 2;
+      roundRectPath(g, bx, by, bw, bh, 10);
+      g.fill(); g.stroke();
+
+      // Plants
+      for (let i = 0; i < 5; i++) {
+        const px = bx + 34 + i * ((bw - 68) / 4);
+        g.fillStyle = '#22c55e';
+        g.beginPath(); g.arc(px, by - 8, 12, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#4ade80';
+        g.beginPath(); g.arc(px - 7, by - 14, 7, 0, Math.PI * 2); g.fill();
+        if (q05) {
+          g.fillStyle = '#38bdf8';
+          const dy = 34 + ((t * 70 + i * 19) % Math.max(20, by - 42));
+          g.beginPath(); g.arc(px, dy, 2.5, 0, Math.PI * 2); g.fill();
+        }
+      }
+
+      // Rain visual if RAIN = true
+      if (state.plcRain) {
+        g.strokeStyle = 'rgba(125, 211, 252, 0.55)';
+        g.lineWidth = 1.4;
+        for (let r = 0; r < 18; r++) {
+          const rx = 20 + ((r * 37 + t * 40) % (w - 40));
+          const ry = (r * 23 + t * 140) % (h - 30);
+          g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx - 4, ry + 10); g.stroke();
+        }
+      }
+
+      g.fillStyle = '#e0f2fe';
+      g.font = '700 11px monospace';
+      g.fillText(`MOIST: ${state.plcMoist}% | RAIN: ${state.plcRain ? 'YES' : 'NO'} | Q0.5 Van + Q0.0 Bơm: ${q05 ? 'TƯỚI!' : 'ĐÓNG'}`, 24, h - 14);
+    }
+  }
+
+  /* ==================== 5. DESK 2: CNC G-CODE & SIMULATOR ==================== */
+  function initCncView() {
+    const sel = document.getElementById('cncProblemSelect');
+    sel.innerHTML = CNC_PROBLEMS.map((p, i) => `<option value="${i}">${p.title}</option>`).join('');
+    selectCncProblem(0);
+  }
+
+  window.selectCncProblem = function(idx) {
+    state.cncIdx = idx;
+    const p = CNC_PROBLEMS[idx];
+    document.getElementById('cncProblemDesc').innerHTML = p.desc;
+    document.getElementById('cncCodeEditor').value = p.starterCode;
+    state.cncUserMoves = [];
+    state.cncAnimProg = 1;
+    document.getElementById('cncGradeOutput').innerHTML = `Thưởng bản vẽ: <b class="c-amber">+${p.reward}k</b> · <b class="c-cyan">+${p.xp} XP</b>. Viết mã G-Code rồi bấm <b>▶ Chạy Dao & Chấm Bản Vẽ</b>.`;
+    resizeCanvas('cncCanvas');
+    drawCncScene(1);
+  };
+
+  window.resetCncSample = function() { SFX.click(); selectCncProblem(state.cncIdx); };
+  window.insertCncHint = function() {
+    SFX.click();
+    document.getElementById('cncCodeEditor').value = CNC_PROBLEMS[state.cncIdx].hintCode;
+    showToast('💡 Đã nạp G-Code mẫu chuẩn — bấm ▶ Chạy Dao & Chấm Bản Vẽ!', 2200);
+  };
+  window.insertCncSnippet = function(txt) {
+    SFX.click();
+    const ta = document.getElementById('cncCodeEditor');
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    ta.value = ta.value.slice(0, s) + txt + ta.value.slice(e);
+    ta.focus();
+    ta.selectionStart = ta.selectionEnd = s + txt.length;
+  };
+
+  function parseGcode(rawText) {
+    const lines = rawText.split('\n');
+    let curX = 0, curY = 0, mode = 'G00';
+    const moves = [];
+    lines.forEach(raw => {
+      const line = raw.split(';')[0].split('(')[0].trim().toUpperCase();
+      if (!line) return;
+      const gMatch = line.match(/\bG0?([0123])\b/);
+      if (gMatch) mode = `G0${gMatch[1]}`;
+      const xMatch = line.match(/X(-?\d+(?:\.\d+)?)/);
+      const yMatch = line.match(/Y(-?\d+(?:\.\d+)?)/);
+      const rMatch = line.match(/R(-?\d+(?:\.\d+)?)/);
+      const nx = xMatch ? parseFloat(xMatch[1]) : curX;
+      const ny = yMatch ? parseFloat(yMatch[1]) : curY;
+      const r = rMatch ? parseFloat(rMatch[1]) : 0;
+      if (xMatch || yMatch) {
+        moves.push({ type: mode, x1: curX, y1: curY, x2: nx, y2: ny, r });
+        curX = nx; curY = ny;
+      }
+    });
+    return moves;
+  }
+
+  window.runAndGradeCnc = function() {
+    const p = CNC_PROBLEMS[state.cncIdx];
+    const moves = parseGcode(document.getElementById('cncCodeEditor').value);
+    state.cncUserMoves = moves;
+    state.cncAnimProg = 0;
+
+    const cutMoves = moves.filter(m => m.type !== 'G00');
+    const matched = cutMoves.length === p.segs.length && p.segs.every(target =>
+      cutMoves.some(u =>
+        u.type === target.type &&
+        Math.abs(u.x1 - target.x1) <= 1 && Math.abs(u.y1 - target.y1) <= 1 &&
+        Math.abs(u.x2 - target.x2) <= 1 && Math.abs(u.y2 - target.y2) <= 1
+      )
+    );
+
+    const out = document.getElementById('cncGradeOutput');
+    if (matched) {
+      SFX.success();
+      out.innerHTML = `<span class="c-emerald">✅ <b>CHÍNH XÁC 100% BẢN VẼ!</b> Đường chạy dao khớp hoàn toàn biên dạng gia công.</span>`;
+      gainRewards(p.reward, p.xp, p.id);
+      showToast(`🎉 Gia công CNC chuẩn xác! (+${p.reward}k)`, 2600);
+    } else {
+      SFX.err();
+      out.innerHTML = `<span class="c-amber">⚠ <b>Chưa khớp hết biên dạng:</b> Hiện có ${cutMoves.length}/${p.segs.length} đoạn cắt. Hãy đối chiếu đường vàng với nét đứt xanh!</span>`;
+    }
+  };
+
+  function drawCncScene(prog) {
+    const c = document.getElementById('cncCanvas');
+    if (!c) return;
+    const g = c.getContext('2d');
+    const w = c.clientWidth || 420, h = c.clientHeight || 220;
+    if (w < 10 || h < 10) return;
+    const p = CNC_PROBLEMS[state.cncIdx];
+
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = '#041015';
+    g.fillRect(0, 0, w, h);
+
+    const pad = 34;
+    const scale = Math.min((w - pad * 2) / p.w, (h - pad * 2) / p.h);
+    const ox = (w - p.w * scale) * 0.5;
+    const oy = h - (h - p.h * scale) * 0.5;
+    const toSx = x => ox + x * scale;
+    const toSy = y => oy - y * scale;
+
+    // Stock plate & 10mm grid
+    g.fillStyle = '#0e242e';
+    g.fillRect(toSx(0), toSy(p.h), p.w * scale, p.h * scale);
+
+    g.strokeStyle = 'rgba(34, 211, 238, 0.1)';
+    g.lineWidth = 1;
+    for (let gx = 0; gx <= p.w; gx += 10) {
+      g.beginPath(); g.moveTo(toSx(gx), toSy(0)); g.lineTo(toSx(gx), toSy(p.h)); g.stroke();
+    }
+    for (let gy = 0; gy <= p.h; gy += 10) {
+      g.beginPath(); g.moveTo(toSx(0), toSy(gy)); g.lineTo(toSx(p.w), toSy(gy)); g.stroke();
+    }
+    g.strokeStyle = '#38bdf8';
+    g.lineWidth = 1.6;
+    g.strokeRect(toSx(0), toSy(p.h), p.w * scale, p.h * scale);
+
+    // Axis labels
+    g.fillStyle = '#94a3b8';
+    g.font = '700 9.5px monospace';
+    g.fillText('0,0', toSx(0) - 18, toSy(0) + 12);
+    g.fillText(`X${p.w}`, toSx(p.w) - 10, toSy(0) + 12);
+    g.fillText(`Y${p.h}`, toSx(0) - 24, toSy(p.h) + 6);
+
+    // Target dashed blueprint
+    g.save();
+    g.strokeStyle = '#10b981';
+    g.setLineDash([5, 4]);
+    g.lineWidth = 2.2;
+    p.segs.forEach(s => {
+      g.beginPath();
+      if (s.type === 'G02' && s.r > 0) {
+        g.arc(toSx(s.x1), toSy(s.y2), s.r * scale, -Math.PI / 2, 0, false);
+      } else {
+        g.moveTo(toSx(s.x1), toSy(s.y1));
+        g.lineTo(toSx(s.x2), toSy(s.y2));
+      }
+      g.stroke();
+    });
+    g.restore();
+
+    // User toolpath animated
+    let toolX = 0, toolY = 0;
+    const totalMoves = state.cncUserMoves.length;
+    const exactStep = prog * totalMoves;
+
+    for (let i = 0; i < totalMoves; i++) {
+      if (i >= exactStep) break;
+      const m = state.cncUserMoves[i];
+      const frac = Math.min(1, exactStep - i);
+      g.strokeStyle = m.type === 'G00' ? 'rgba(244, 63, 94, 0.6)' : '#fbbf24';
+      g.lineWidth = m.type === 'G00' ? 1.4 : 3.2;
+      g.beginPath();
+      if (m.type === 'G02' && m.r > 0) {
+        const endA = -Math.PI / 2 + (Math.PI / 2) * frac;
+        g.arc(toSx(m.x1), toSy(m.y2), m.r * scale, -Math.PI / 2, endA, false);
+        toolX = m.x1 + Math.cos(endA) * m.r;
+        toolY = m.y2 - Math.sin(endA) * m.r;
+      } else {
+        const ex = m.x1 + (m.x2 - m.x1) * frac;
+        const ey = m.y1 + (m.y2 - m.y1) * frac;
+        g.moveTo(toSx(m.x1), toSy(m.y1));
+        g.lineTo(toSx(ex), toSy(ey));
+        toolX = ex; toolY = ey;
+      }
+      g.stroke();
+    }
+
+    // End-mill tool head
+    g.fillStyle = '#f59e0b';
+    g.strokeStyle = '#fff';
+    g.lineWidth = 1.6;
+    g.beginPath(); g.arc(toSx(toolX), toSy(toolY), 6.5, 0, Math.PI * 2); g.fill(); g.stroke();
+    document.getElementById('cncCoordReadout').textContent = `DAO: X${toolX.toFixed(1)} Y${toolY.toFixed(1)}`;
+  }
+
+  /* ==================== 6. DESK 3: EN / JP STUDIO ==================== */
+  function renderLangStudio() {
+    const arEn = state.arLens
+      ? `<div class="c-emerald" style="font-size:11px;margin-top:4px">👓 Dịch AR: Hãy chuyển PLC về STOP và nhấn E-STOP trước khi bảo trì Van điện từ Q0.5.</div>`
+      : `<div class="c-dim" style="font-size:10.5px;margin-top:4px">🔒 Tắt Kính AR: tự đọc để nhận <b>+30% thưởng Mastery</b> khi trả lời trắc nghiệm!</div>`;
+    const arJp = state.arLens
+      ? `<div class="c-emerald" style="font-size:11px;margin-top:4px">👓 Dịch AR: Hãy kiểm tra bản vẽ rồi khởi động vận hành tự động nhé.</div>`
+      : `<div class="c-dim" style="font-size:10.5px;margin-top:4px">🔒 Tắt Kính AR: luyện đọc trực tiếp Kanji / Furigana.</div>`;
+
+    document.getElementById('langScenariosBox').innerHTML = `
+      <div class="card">
+        <div class="row-between">
+          <span class="tag tag-cyan">EN · PLC Safety</span>
+          <button class="btn btn-sm" onclick="speak('Switch PLC CPU to stop and press emergency stop before servicing solenoid valve','en-US')">🔊 Nghe EN</button>
+        </div>
+        <div style="font-size:12.5px;margin-top:5px;line-height:1.45">"Switch PLC CPU to <b>STOP</b> and press <b>E-STOP</b> before servicing Solenoid Valve Q0.5."</div>
+        ${arEn}
+      </div>
+      <div class="card">
+        <div class="row-between">
+          <span class="tag tag-amber">JP · 現場指示</span>
+          <button class="btn btn-sm" onclick="speak('ずめんをかくにんしてから、じどううんてんをかいししてください','ja-JP')">🔊 Nghe JP</button>
+        </div>
+        <div style="font-size:14px;margin-top:5px"><ruby>図面<rt>ずめん</rt></ruby>を<ruby>確認<rt>かくにん</rt></ruby>してから、<ruby>自動運転<rt>じどううんてん</rt></ruby>を<ruby>開始<rt>かいし</rt></ruby>してください。</div>
+        ${arJp}
+      </div>
+    `;
+
+    document.getElementById('vocabCountTag').textContent = `${state.vocab.length} từ`;
+    document.getElementById('langVocabList').innerHTML = state.vocab.map((v, i) => `
+      <div class="card row-between" style="padding:8px 10px">
+        <div>
+          <b class="c-cyan" style="font-size:12.5px">${v.word}</b>
+          <span class="c-dim" style="font-size:10.5px;margin-left:4px">${v.read || ''}</span>
+          <div class="c-emerald" style="font-size:11.5px;margin-top:2px">${v.meaning}</div>
+        </div>
+        <div style="display:flex;gap:5px;flex-shrink:0">
+          <button class="btn btn-sm" onclick="speak('${v.word.split('(')[0].trim().replace(/'/g, '')}','${v.lang}')">🔊</button>
+          ${i >= DEFAULT_VOCAB.length ? `<button class="btn btn-sm btn-coral" onclick="deleteUserVocab(${i})">🗑</button>` : ''}
+        </div>
+      </div>
+    `).join('');
+
+    renderLangQuiz();
+  }
+
+  function renderLangQuiz() {
+    const q = state.vocab[state.quizIdx % state.vocab.length];
+    const others = state.vocab.filter(v => v.word !== q.word).sort(() => Math.random() - 0.5).slice(0, 2);
+    const opts = [q, ...others].sort(() => Math.random() - 0.5);
+    const pay = state.arLens ? 20 : 28;
+
+    document.getElementById('langQuizCard').innerHTML = `
+      <div class="row-between" style="margin-bottom:6px">
+        <b class="c-cyan" style="font-size:12.5px">🧠 Trắc Nghiệm SRS (Đúng +${pay}k ${!state.arLens ? '· Mastery!' : ''})</b>
+        <button class="btn btn-sm" onclick="speak('${q.word.split('(')[0].trim().replace(/'/g, '')}','${q.lang}')">🔊 Nghe từ</button>
+      </div>
+      <div style="font-size:15px;font-weight:800;margin-bottom:8px" class="c-amber">${q.word} <span class="c-dim" style="font-size:11px;font-weight:400">${q.read || ''}</span></div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        ${opts.map(o => `<button class="btn" style="justify-content:flex-start;text-align:left;white-space:normal" onclick="answerLangQuiz('${o.word === q.word}', ${pay})">${o.meaning}</button>`).join('')}
+      </div>
+    `;
+  }
+
+  window.answerLangQuiz = function(ok, pay) {
+    if (ok === 'true') {
+      SFX.success();
+      gainRewards(pay, 15, null);
+      showToast(`🎉 Chính xác! +${pay}k lương & +15 XP!`, 1800);
+    } else {
+      SFX.err();
+      showToast('❌ Chưa đúng rồi — thử câu tiếp theo nhé!', 1600);
+    }
+    state.quizIdx++;
+    renderLangQuiz();
+  };
+
+  window.addUserVocab = function() {
+    const wInp = document.getElementById('inpVocabWord');
+    const mInp = document.getElementById('inpVocabMean');
+    const lSel = document.getElementById('inpVocabLang');
+    const word = wInp.value.trim(), meaning = mInp.value.trim();
+    if (!word || !meaning) { showToast('⚠ Hãy nhập đủ Từ vựng và Nghĩa tiếng Việt!'); return; }
+    state.vocab.push({ word, read: lSel.value === 'ja-JP' ? 'JP' : 'EN', lang: lSel.value, meaning });
+    wInp.value = ''; mInp.value = '';
+    SFX.success();
+    saveState();
+    renderLangStudio();
+    showToast(`📚 Đã thêm "${word}" vào kho ôn tập SRS của bạn!`, 2200);
+  };
+
+  window.deleteUserVocab = function(idx) {
+    SFX.click();
+    state.vocab.splice(idx, 1);
+    saveState();
+    renderLangStudio();
+  };
+
+  window.toggleFurigana = function() {
+    SFX.click();
+    state.furigana = !state.furigana;
+    document.body.classList.toggle('hide-furi', !state.furigana);
+    document.getElementById('btnFuri').textContent = `ふりがな: ${state.furigana ? 'BẬT' : 'TẮT'}`;
+  };
+
+  window.toggleArLens = function() {
+    SFX.click();
+    state.arLens = !state.arLens;
+    const btn = document.getElementById('btnArLens');
+    btn.textContent = `👓 Kính AR: ${state.arLens ? 'BẬT' : 'TẮT'}`;
+    btn.classList.toggle('btn-active', state.arLens);
+    renderLangStudio();
+  };
+
+  /* ==================== 7. DESK 4: CUSTOM TASKS & POMODORO ==================== */
+  function renderCustomTasks() {
+    const doneCnt = state.tasks.filter(t => t.done).length;
+    document.getElementById('taskDoneStat').textContent = `${doneCnt}/${state.tasks.length} hoàn thành`;
+    const list = document.getElementById('customTaskList');
+    if (state.tasks.length === 0) {
+      list.innerHTML = `<div class="card c-dim" style="text-align:center;padding:24px">Chưa có việc nào — hãy thêm bài tập thực tế của bạn ở bên trái!</div>`;
+      return;
+    }
+    list.innerHTML = state.tasks.map(t => `
+      <div class="card row-between" style="border-color:${t.done ? 'rgba(16,185,129,0.4)' : state.activeTaskId === t.id ? 'rgba(34,211,238,0.55)' : 'rgba(255,255,255,0.09)'}">
+        <div style="flex:1;min-width:160px">
+          <span class="tag tag-cyan">${t.cat}</span>
+          <b style="font-size:12.5px;margin-left:5px" class="${t.done ? 'c-dim' : ''}">${t.done ? '✅ ' : ''}${t.title}</b>
+        </div>
+        <div style="display:flex;gap:5px;flex-shrink:0">
+          ${!t.done ? `<button class="btn btn-sm" onclick="focusTask('${t.id}')">⏱ Tập trung</button>` : ''}
+          ${!t.done ? `<button class="btn btn-sm btn-emerald" onclick="openSubmitTask('${t.id}')">💰 Nộp (+${t.reward}k)</button>` : `<span class="tag tag-green">+${t.reward}k</span>`}
+          <button class="btn btn-sm btn-coral" onclick="deleteTask('${t.id}')">🗑</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  window.addCustomTask = function() {
+    const inp = document.getElementById('newTaskTitle');
+    const title = inp.value.trim();
+    if (!title) { showToast('⚠ Hãy nhập tên bài tập hoặc công việc của bạn!'); return; }
+    state.tasks.unshift({
+      id: 'task_' + Date.now(),
+      title,
+      cat: document.getElementById('newTaskCat').value,
+      reward: Number(document.getElementById('newTaskReward').value) || 80,
+      done: false
+    });
+    inp.value = '';
+    SFX.click();
+    saveState();
+    renderCustomTasks();
+    showToast('✓ Đã thêm công việc mới!', 1800);
+  };
+
+  window.focusTask = function(id) {
+    SFX.click();
+    state.activeTaskId = id;
+    const t = state.tasks.find(x => x.id === id);
+    if (t) document.getElementById('pomoActiveTaskName').textContent = `Đang tập trung: ${t.title} (+${t.reward}k)`;
+    renderCustomTasks();
+  };
+
+  window.openSubmitTask = function(id) {
+    SFX.click();
+    state.submittingTaskId = id;
+    const t = state.tasks.find(x => x.id === id);
+    if (!t) return;
+    document.getElementById('submitTaskTitle').textContent = `${t.title} (+${t.reward}k)`;
+    document.getElementById('submitTaskNote').value = '';
+    document.getElementById('modalSubmitTask').classList.add('open');
+  };
+  window.closeSubmitModal = function() {
+    document.getElementById('modalSubmitTask').classList.remove('open');
+  };
+
+  window.confirmSubmitTask = function() {
+    const t = state.tasks.find(x => x.id === state.submittingTaskId);
+    if (!t) return;
+    t.done = true;
+    closeSubmitModal();
+    SFX.success();
+    gainRewards(t.reward, 35, t.id);
+    renderCustomTasks();
+    showToast(`💰 Đã nghiệm thu "${t.title}" — Nhận +${t.reward}k lương!`, 2800);
+  };
+
+  window.deleteTask = function(id) {
+    SFX.click();
+    state.tasks = state.tasks.filter(x => x.id !== id);
+    saveState();
+    renderCustomTasks();
+  };
+
+  window.togglePomodoro = function() {
+    SFX.click();
+    state.pomoRunning = !state.pomoRunning;
+    document.getElementById('btnPomoStart').textContent = state.pomoRunning ? '⏸ Tạm dừng' : '▶ Tiếp tục';
+    document.getElementById('pomoStatusTag').textContent = state.pomoRunning ? 'Đang tập trung...' : 'Tạm dừng';
+  };
+
+  window.resetPomodoro = function(mins) {
+    SFX.click();
+    state.pomoRunning = false;
+    state.pomoTotalSec = mins * 60;
+    state.pomoSec = mins * 60;
+    document.getElementById('btnPomoStart').textContent = '▶ Bắt đầu';
+    document.getElementById('pomoStatusTag').textContent = mins === 5 ? 'Nghỉ giải lao' : 'Sẵn sàng';
+    updatePomoVisual();
+  };
+
+  function updatePomoVisual() {
+    const m = String(Math.floor(state.pomoSec / 60)).padStart(2, '0');
+    const s = String(Math.floor(state.pomoSec % 60)).padStart(2, '0');
+    document.getElementById('pomoClockTxt').textContent = `${m}:${s}`;
+    const circ = 414.69;
+    const frac = 1 - (state.pomoSec / Math.max(1, state.pomoTotalSec));
+    document.getElementById('pomoProgressCircle').setAttribute('stroke-dashoffset', (circ * frac).toFixed(1));
+  }
+
+  /* ==================== 8. CANVAS RESIZE & MAIN LOOP ==================== */
+  function resizeCanvas(id) {
+    const c = document.getElementById(id);
+    if (!c || !c.parentElement) return;
+    const w = c.parentElement.clientWidth || 0;
+    const h = c.parentElement.clientHeight || 0;
+    if (w < 4 || h < 4) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    c.width = Math.floor(w * dpr);
+    c.height = Math.floor(h * dpr);
+    c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', () => {
+    resizeCanvas('plcPlantCanvas');
+    resizeCanvas('cncCanvas');
+  });
+
+  let lastTs = 0, pomoAccum = 0;
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+    lastTs = ts;
+    const t = ts / 1000;
+
+    if (state.activeDesk === 'plc') drawPlcPlantScene(t);
+    if (state.activeDesk === 'cnc') {
+      if (state.cncAnimProg < 1) {
+        state.cncAnimProg = Math.min(1, state.cncAnimProg + dt * 0.55);
+      }
+      drawCncScene(state.cncAnimProg);
+    }
+
+    if (state.pomoRunning && state.pomoSec > 0) {
+      pomoAccum += dt;
+      if (pomoAccum >= 1) {
+        pomoAccum -= 1;
+        state.pomoSec = Math.max(0, state.pomoSec - 1);
+        updatePomoVisual();
+        if (state.pomoSec === 0) {
+          state.pomoRunning = false;
+          SFX.success();
+          gainRewards(20, 25, null);
+          document.getElementById('btnPomoStart').textContent = '▶ Bắt đầu';
+          document.getElementById('pomoStatusTag').textContent = 'Hoàn thành!';
+          showToast('🎉 Hoàn thành phiên Pomodoro! Nhận thưởng +20k & +25 XP!', 3500);
+        }
+      }
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  function bootWorkspace() {
+    loadState();
+    if (window.self !== window.top) {
+      const backBtn = document.getElementById('btnBackHub');
+      if (backBtn) backBtn.style.display = 'inline-flex';
+      window.parent.postMessage({ type: 'AQUALOGIC_READY', module: 'work' }, '*');
+    }
+    resizeCanvas('plcPlantCanvas');
+    resizeCanvas('cncCanvas');
+    initPlcView();
+    initCncView();
+    renderLangStudio();
+    renderCustomTasks();
+    updatePomoVisual();
+    syncTopHud();
+    showToast('🖥 Phòng Làm Việc Kỹ Sư đã sẵn sàng! Chọn PLC, CNC, EN/JP hoặc Pomodoro để bắt đầu.', 3600);
+    requestAnimationFrame(loop);
+  }
+
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    setTimeout(bootWorkspace, 0);
+  } else {
+    window.addEventListener('DOMContentLoaded', bootWorkspace);
+  }
+})();
+</script>
+</body>
+</html>
