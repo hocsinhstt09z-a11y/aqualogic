@@ -1,0 +1,2326 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>AquaLogic — Khu Nuôi Nhiều Bể Cá Cảnh Thực Tế</title>
+<style>
+  :root {
+    --bg: #071318;
+    --panel: rgba(13, 27, 34, 0.88);
+    --panel-solid: #0f2129;
+    --line: rgba(148, 226, 238, 0.16);
+    --text: #eef6f7;
+    --dim: #8fb1b9;
+    --emerald: #10b981;
+    --cyan: #22d3ee;
+    --amber: #f59e0b;
+    --coral: #f43f5e;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  /* Fullscreen Panoramic Aquarium Canvas */
+  #aqCanvas {
+    position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
+    cursor: pointer; touch-action: none;
+  }
+
+  .glass {
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+  .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .c-emerald { color: var(--emerald); }
+  .c-cyan { color: var(--cyan); }
+  .c-amber { color: var(--amber); }
+  .c-coral { color: var(--coral); }
+  .c-dim { color: var(--dim); }
+
+  .btn {
+    background: rgba(20, 42, 52, 0.9);
+    color: var(--text);
+    border: 1px solid rgba(148, 226, 238, 0.22);
+    border-radius: 10px;
+    padding: 7px 11px;
+    font-size: 12px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { background: rgba(30, 62, 76, 0.98); border-color: rgba(34, 211, 238, 0.5); }
+  .btn:active:not(:disabled) { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .btn-emerald {
+    background: linear-gradient(135deg, #059669, #10b981);
+    border-color: #34d399; color: #031510; font-weight: 800;
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35);
+  }
+  .btn-amber { background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.5); color: #fcd34d; }
+  .btn-cyan { background: rgba(34, 211, 238, 0.15); border-color: rgba(34, 211, 238, 0.45); color: #67e8f9; }
+  .btn-coral { background: rgba(244, 63, 94, 0.18); border-color: rgba(244, 63, 94, 0.48); color: #fda4af; }
+  .btn-active { background: rgba(16, 185, 129, 0.28) !important; border-color: var(--emerald) !important; color: #a7f3d0 !important; }
+
+  /* Top Left Multi-Tank Switcher & Economy HUD */
+  #hudTopLeft {
+    position: fixed; top: 10px; left: 12px; z-index: 20;
+    padding: 8px 12px; min-width: 270px; font-size: 12px; line-height: 1.42;
+  }
+  .tank-tabs {
+    display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px;
+  }
+  .tank-tab {
+    padding: 4px 9px; border-radius: 8px; font-size: 11px; font-weight: 700;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14);
+    color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .tank-tab.active {
+    background: rgba(34, 211, 238, 0.22); border-color: var(--cyan); color: #a5f3fc;
+  }
+  .tank-tab.warn {
+    border-color: var(--coral); color: #fda4af;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12);
+  }
+
+  /* Top Right Toolbar */
+  #hudTopRight {
+    position: fixed; top: 10px; right: 12px; z-index: 20;
+    display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px;
+    max-width: calc(100vw - 320px);
+  }
+
+  /* Center Toast Banner */
+  #centerBanner {
+    position: fixed; top: 76px; left: 50%; transform: translateX(-50%); z-index: 30;
+    padding: 8px 16px; border-radius: 12px;
+    background: rgba(9, 20, 26, 0.94); border: 1px solid rgba(34, 211, 238, 0.55);
+    color: #e0f2fe; font-size: 12.5px; font-weight: 700; text-align: center;
+    max-width: min(92vw, 580px); pointer-events: none;
+    opacity: 0; transition: opacity 0.2s ease;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  }
+  #centerBanner.show { opacity: 1; }
+
+  /* Floating Selected Fish Inspector Card */
+  #fishInspector {
+    position: fixed; left: 14px; bottom: 72px; z-index: 22;
+    width: min(350px, 92vw); padding: 11px 13px; display: none; flex-direction: column; gap: 7px;
+    border-color: rgba(34, 211, 238, 0.45);
+  }
+  .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; font-size: 11px; }
+  .stat-box { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 5px 7px; }
+  .bar-track { width: 100%; height: 6px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 3px; }
+  .bar-fill { height: 100%; border-radius: 99px; transition: width 0.2s ease; }
+
+  /* Bottom Action Dock (Feeding + Water Care Controls) */
+  #bottomDock {
+    position: fixed; bottom: 8px; left: 12px; right: 12px; z-index: 20;
+    padding: 6px 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  #bottomDock.dock-hidden { display: none; }
+  #bottomDock .btn { padding: 5px 8px; font-size: 11.5px; }
+  .dock-group { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+  #dockReopenBtn {
+    position: fixed; bottom: 8px; right: 14px; z-index: 21;
+    display: none; padding: 6px 12px; font-size: 11.5px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  }
+  #dockReopenBtn.show { display: inline-flex; }
+
+  /* Bilingual Term Highlighting */
+  .jp-text { font-size: 13.5px; font-weight: 700; color: #fef3c7; line-height: 1.7; }
+  ruby rt { font-size: 9.5px; color: #6ee7b7; font-weight: 600; }
+  body.hide-furi ruby rt { display: none; }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(3, 10, 14, 0.74); backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center; padding: 14px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: min(860px, 96vw); max-height: 90vh; overflow-y: auto;
+    background: #0e1e26; border: 1px solid rgba(148, 226, 238, 0.24);
+    border-radius: 16px; padding: 16px 18px;
+    box-shadow: 0 22px 60px rgba(0,0,0,0.65);
+  }
+  .modal-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  .modal-head h2 { font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .close-btn {
+    width: 30px; height: 30px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(255,255,255,0.06); color: var(--text); cursor: pointer; font-size: 16px;
+  }
+  .close-btn:hover { background: rgba(244, 63, 94, 0.25); border-color: var(--coral); }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+  .card {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 12px; padding: 11px 12px;
+  }
+  .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .tag { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; }
+  .tag-green { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); }
+  .tag-amber { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
+  .tag-coral { background: rgba(244, 63, 94, 0.2); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.4); }
+  .tag-cyan { background: rgba(34, 211, 238, 0.2); color: #67e8f9; border: 1px solid rgba(34, 211, 238, 0.4); }
+
+  @media (max-width: 760px) {
+    #hudTopLeft { min-width: 195px; padding: 7px 9px; font-size: 11px; }
+    .grid-2 { grid-template-columns: 1fr; }
+    .btn { padding: 6px 8px; font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- FULLSCREEN PANORAMIC AQUARIUM CANVAS -->
+<canvas id="aqCanvas"></canvas>
+
+<!-- TOP LEFT MULTI-TANK & ECONOMY HUD -->
+<div id="hudTopLeft" class="glass">
+  <div class="row-between">
+    <span class="c-amber" style="font-weight:800;font-size:13.5px">💰 <span class="mono" id="uiMoney">450k</span></span>
+    <span class="c-dim" style="font-size:11px">Ngày <b id="uiDay" class="c-cyan">1</b> · <span id="uiClock" class="mono">09:30</span></span>
+    <span class="pill c-emerald mono" id="uiFishCap">4 / 10 cá</span>
+  </div>
+  <div class="tank-tabs" id="uiTankTabs"></div>
+</div>
+
+<!-- TOP RIGHT TOOLBAR -->
+<div id="hudTopRight">
+  <button class="btn btn-cyan" id="btnBackHub" style="display:none" onclick="backToHub()">⬅ Sân Tổng</button>
+  <button class="btn btn-emerald" onclick="openModal('modalBreed')">🐟 Cửa Hàng Cá & Thức Ăn</button>
+  <button class="btn btn-amber" onclick="openModal('modalOrders')">🇯🇵 Đơn Hàng Nhật (<span id="uiOrderBadge">3</span>)</button>
+  <button class="btn btn-cyan" onclick="openModal('modalExpand')">🏠 Mở Thêm Bể Cá (<span id="uiTankCount">1/4</span>)</button>
+  <button class="btn" id="btnFuri" onclick="toggleFurigana()" title="Bật/tắt phiên âm Hiragana trên chữ Kanji">ふりがな: BẬT</button>
+  <button class="btn" id="btnArLens" onclick="toggleArLens()" title="Bật/tắt Kính dịch tiếng Việt (Tắt dịch để nhận +30% Mastery Bonus)">👓 Kính AR: TẮT</button>
+  <button class="btn btn-cyan" onclick="openModal('modalSrs')">📚 Sổ Tay EN/JP (<span id="uiSrsCount">8</span>)</button>
+  <button class="btn" onclick="advanceTimeStep()" title="Tua nhanh 6 giờ (1/4 ngày) để theo dõi tốc độ lớn thực tế & chất lượng nước">⏩ +6 Giờ</button>
+  <button class="btn" id="btnSound" onclick="toggleSound()">🔊</button>
+</div>
+
+<!-- CENTER FEEDBACK BANNER -->
+<div id="centerBanner"></div>
+
+<!-- SELECTED FISH INSPECTOR -->
+<div id="fishInspector" class="glass">
+  <div class="row-between">
+    <div>
+      <b id="inspName" style="font-size:14px" class="c-cyan">Oranda Hạc Đỉnh Hồng</b>
+      <div id="inspBilingual" class="c-dim" style="font-size:11px">Red Cap Oranda · タンチョウオランダ</div>
+    </div>
+    <button class="close-btn" style="width:24px;height:24px;font-size:13px" onclick="closeInspector()">✕</button>
+  </div>
+  <div class="row-between" style="font-size:11px;flex-wrap:wrap">
+    <span><b id="inspGrade" class="tag tag-amber">Hạng A</b> · <b id="inspMoodTag" class="tag tag-green">Bơi khỏe</b></span>
+    <span class="mono c-dim" id="inspSizeTxt">11.4 cm · 6 ngày tuổi</span>
+  </div>
+  <div class="stat-row">
+    <div class="stat-box">
+      <div class="row-between"><span class="c-amber">Độ no</span><b id="inspHungerTxt" class="mono">78%</b></div>
+      <div class="bar-track"><div id="inspHungerBar" class="bar-fill" style="width:78%;background:var(--amber)"></div></div>
+    </div>
+    <div class="stat-box">
+      <div class="row-between"><span class="c-emerald">Sức khỏe</span><b id="inspHealthTxt" class="mono">95%</b></div>
+      <div class="bar-track"><div id="inspHealthBar" class="bar-fill" style="width:95%;background:var(--emerald)"></div></div>
+    </div>
+    <div class="stat-box">
+      <div class="row-between"><span class="c-cyan">Lên màu</span><b id="inspColorTxt" class="mono">82%</b></div>
+      <div class="bar-track"><div id="inspColorBar" class="bar-fill" style="width:82%;background:var(--cyan)"></div></div>
+    </div>
+  </div>
+  <div id="inspConditionNote" class="c-dim" style="font-size:10.5px;line-height:1.35"></div>
+  <div class="row-between" style="margin-top:2px;flex-wrap:wrap">
+    <div style="display:flex;gap:4px">
+      <button class="btn" style="padding:5px 8px" onclick="speakSelected('en')">🔊 EN</button>
+      <button class="btn" style="padding:5px 8px" onclick="speakSelected('jp')">🔊 JP</button>
+      <button class="btn btn-cyan" style="padding:5px 8px" onclick="treatSelectedFish()" title="Dưỡng muối & Vitamin hồi sức cá bệnh (-15k)">💊 Dưỡng (-15k)</button>
+    </div>
+    <button class="btn btn-emerald" id="btnSellSelected" onclick="sellSelectedFish()">💰 Bán (+140k)</button>
+  </div>
+</div>
+
+<!-- BOTTOM ACTION DOCK: FEEDING & WATER PARAMETER CARE -->
+<div id="bottomDock" class="glass">
+  <div class="dock-group">
+    <span style="font-size:11px;font-weight:700" class="c-emerald">🍽 Ăn:</span>
+    <button class="btn btn-active" id="foodBtn_pellet" onclick="selectFood('pellet')">🟤 Cám (<span id="cnt_pellet">28</span>)</button>
+    <button class="btn" id="foodBtn_veggie" onclick="selectFood('veggie')">🥬 Rau (<span id="cnt_veggie">16</span>)</button>
+    <button class="btn" id="foodBtn_spirulina" onclick="selectFood('spirulina')">✨ Tảo (<span id="cnt_spirulina">12</span>)</button>
+    <button class="btn btn-emerald" onclick="dropFoodCluster(0.5)">🫳 Rải mồi (Space)</button>
+  </div>
+
+  <div class="dock-group">
+    <span style="font-size:11px;font-weight:700" class="c-cyan">🧪 Nước:</span>
+    <button class="btn" onclick="cleanTankFilter()" title="Rửa vật liệu lọc cơ học giảm độ bẩn">🧽 Rửa lọc</button>
+    <button class="btn" onclick="doseBacteria()" title="Châm vi sinh Nitrosomonas/Nitrobacter xử lý NH3 & NO2">🦠 Vi sinh (-12k)</button>
+    <button class="btn" onclick="adjustTankPh()" title="Đưa pH về vùng trung tính lý tưởng">⚖ Đệm pH (-10k)</button>
+    <button class="btn" onclick="adjustHeaterChiller()" title="Điều chỉnh nhiệt độ nước về 26°C">🌡 26°C (-8k)</button>
+    <button class="btn btn-cyan" onclick="waterChangeTank()" title="Thay 30% nước sạch giảm NH3/NO2 & làm trong nước">💧 Thay nước (-15k)</button>
+    <button class="btn" onclick="toggleBottomDock()" title="Ẩn thanh dưới để ngắm bể rộng hơn">▾ Ẩn</button>
+  </div>
+</div>
+<button id="dockReopenBtn" class="btn btn-cyan" onclick="toggleBottomDock()">▴ Mở thanh chăm bể</button>
+
+<!-- ================= MODAL: CỬA HÀNG CÁ CẢNH & THỨC ĂN ================= -->
+<div id="modalBreed" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>🐟 Cửa Hàng Cá Cảnh, Sinh Vật Đáy & Dinh Dưỡng</h2>
+      <button class="close-btn" onclick="closeModals()">✕</button>
+    </div>
+    <div id="shopFishGrid" class="grid-2"></div>
+  </div>
+</div>
+
+<!-- ================= MODAL: ĐƠN HÀNG TIẾNG NHẬT ================= -->
+<div id="modalOrders" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>🇯🇵 Đơn Đặt Hàng Nghệ Nhân Cá Cảnh (日本語オーダー)</h2>
+      <button class="close-btn" onclick="closeModals()">✕</button>
+    </div>
+    <div class="card" style="margin-bottom:10px;font-size:11.5px;border-color:rgba(245,158,11,0.38);background:rgba(245,158,11,0.07)">
+      <div class="row-between" style="flex-wrap:wrap;gap:6px">
+        <span>💡 Hệ thống tự tìm cá đạt chuẩn trong <b>tất cả các bể</b> bạn đang nuôi để giao!</span>
+        <span class="tag tag-amber">Tắt Kính AR khi giao = +30% Mastery Bonus</span>
+      </div>
+    </div>
+    <div id="ordersList" style="display:flex;flex-direction:column;gap:9px"></div>
+  </div>
+</div>
+
+<!-- ================= MODAL: MỞ THÊM NHIỀU BỂ CÁ ================= -->
+<div id="modalExpand" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>🏠 Quản Lý & Mở Rộng Nhiều Bể Cá (Tối Đa 4 Bể Riêng Biệt)</h2>
+      <button class="close-btn" onclick="closeModals()">✕</button>
+    </div>
+    <p class="c-dim" style="font-size:12px;margin-bottom:10px;line-height:1.45">
+      Mỗi bể cá hoạt động độc lập với thông số nước (<b>Nhiệt độ, pH, NH3, NO2, O2</b>) và đàn cá riêng — bạn có thể tách bể nuôi cá vàng, bể Koi, bể cá Dĩa hoặc bể cách ly dưỡng bệnh.
+    </p>
+    <div id="expandList" class="grid-2"></div>
+  </div>
+</div>
+
+<!-- ================= MODAL: SỔ TAY SONG NGỮ EN / JP (SRS) ================= -->
+<div id="modalSrs" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>📚 Sổ Tay Từ Vựng Song Ngữ (Tiếng Anh Kỹ Thuật Nước & Tiếng Nhật Cá Cảnh)</h2>
+      <button class="close-btn" onclick="closeModals()">✕</button>
+    </div>
+    <div id="srsQuizBox" class="card" style="margin-bottom:11px;border-color:rgba(34,211,238,0.38);background:rgba(34,211,238,0.06)"></div>
+    <div id="srsVocabGrid" class="grid-2"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  /* Safe polyfill for CanvasRenderingContext2D.roundRect on older Safari/iPad WebViews */
+  if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+      const rr = Math.min(typeof r === 'number' ? r : (Array.isArray(r) ? r[0] : 0), Math.abs(w) / 2, Math.abs(h) / 2);
+      this.moveTo(x + rr, y);
+      this.arcTo(x + w, y, x + w, y + h, rr);
+      this.arcTo(x + w, y + h, x, y + h, rr);
+      this.arcTo(x, y + h, x, y, rr);
+      this.arcTo(x, y, x + w, y, rr);
+      this.closePath();
+      return this;
+    };
+  }
+
+  /* ==================== 1. PROCEDURAL AUDIO & SPEECH ==================== */
+  const SFX = {
+    ctx: null,
+    enabled: true,
+    ensure() {
+      if (!this.enabled) return null;
+      try {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        return this.ctx;
+      } catch (e) { return null; }
+    },
+    tone(freq, type, dur, vol, endFreq) {
+      const c = this.ensure();
+      if (!c) return;
+      try {
+        const now = c.currentTime;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+        gain.gain.setValueAtTime(vol || 0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain); gain.connect(c.destination);
+        osc.start(now); osc.stop(now + dur);
+      } catch (e) {}
+    },
+    sprinkle() { this.tone(680, 'sine', 0.08, 0.05, 340); setTimeout(() => this.tone(820, 'sine', 0.07, 0.04, 410), 45); },
+    gulp()     { this.tone(290, 'sine', 0.09, 0.08, 560); },
+    water()    { this.tone(240, 'triangle', 0.16, 0.06, 140); },
+    warn()     { this.tone(220, 'sawtooth', 0.14, 0.05, 160); },
+    coin()     { [587.33, 880, 1174.66].forEach((f, i) => setTimeout(() => this.tone(f, 'triangle', 0.15, 0.06), i * 65)); }
+  };
+
+  function speak(text, lang) {
+    try {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = lang || 'en-US';
+      u.rate = 0.92;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  window.speak = speak;
+
+  /* ==================== 2. CATALOGS: MULTI-TANKS, SPECIES, FOODS, JP ORDERS, VOCAB ==================== */
+  const TANK_SLOTS = [
+    {
+      index: 0, name: 'Bể #1 · Thủy Sinh Chính', en: 'Tank #1 · Main Aquascape', jp: '第1水槽・メイン',
+      maxFish: 10, price: 0, theme: 'teal',
+      idealTemp: 26.0, idealPh: 7.1,
+      desc: 'Bể kính thủy sinh tiêu chuẩn ánh sáng ấm, nuôi tối đa 10 cá cảnh.'
+    },
+    {
+      index: 1, name: 'Bể #2 · Bể Koi & Cá Vàng', en: 'Tank #2 · Goldfish & Koi', jp: '第2水槽・金魚と錦鯉',
+      maxFish: 12, price: 240, theme: 'emerald',
+      idealTemp: 24.5, idealPh: 7.3,
+      desc: 'Bể chuyên dụng dòng nước giàu oxy cho Ranchu, Oranda và Koi Kohaku/Showa (tối đa 12 cá).'
+    },
+    {
+      index: 2, name: 'Bể #3 · Nhiệt Đới & Cá Dĩa', en: 'Tank #3 · Tropical Discus', jp: '第3水槽・ディスカス',
+      maxFish: 12, price: 420, theme: 'amber',
+      idealTemp: 28.0, idealPh: 6.6,
+      desc: 'Bể nước ấm pH hơi axit lý tưởng cho Cá Dĩa (Discus), Bảy Màu và đàn Neon (tối đa 12 cá).'
+    },
+    {
+      index: 3, name: 'Bể #4 · Đại Bể Săn Hàng', en: 'Tank #4 · Monster Showroom', jp: '第4水槽・大型魚',
+      maxFish: 14, price: 680, theme: 'cyan',
+      idealTemp: 26.5, idealPh: 7.0,
+      desc: 'Bể kính cường lực cỡ lớn chuyên nuôi Ngân Long (Cá Rồng) và Koi cỡ đại (tối đa 14 cá).'
+    }
+  ];
+
+  const FISH_SPECIES = [
+    {
+      id: 'ranchu', name: 'Ranchu Đỏ Trắng', en: 'Red & White Ranchu', jp: 'ランチュウ (蘭鋳)', jpSpeak: 'ランチュウ',
+      shape: 'ranchu', bodyCol: '#f59e0b', patchCol: '#dc2626', wenCol: '#b91c1c', finCol: '#fde68a',
+      buyPrice: 45, baseSell: 110, startCm: 6.2, maxCm: 16.0, dailyGrowthCm: 0.34, speed: 54, diet: 'all',
+      idealTemp: [22, 27], idealPh: [6.8, 7.6], nh3Tolerance: 0.045,
+      desc: 'Vua cá vàng Nhật Bản: lưng cong tròn mượt, đầu nổi bướu mào dày, ưa nước sạch giàu oxy.'
+    },
+    {
+      id: 'oranda_redcap', name: 'Oranda Hạc Đỉnh Hồng', en: 'Red Cap Oranda', jp: 'タンチョウオランダ', jpSpeak: 'タンチョウオランダ',
+      shape: 'oranda', bodyCol: '#f8fafc', patchCol: '#ef4444', wenCol: '#dc2626', finCol: 'rgba(248,250,252,0.82)',
+      buyPrice: 55, baseSell: 130, startCm: 6.8, maxCm: 18.0, dailyGrowthCm: 0.38, speed: 60, diet: 'all',
+      idealTemp: [22, 27], idealPh: [6.8, 7.6], nh3Tolerance: 0.045,
+      desc: 'Thân trắng ngọc trai, đỉnh đầu đỏ rực như chim hạc, đuôi voan 4 thùy thướt tha.'
+    },
+    {
+      id: 'ryukin', name: 'Ryukin Đuôi Bướm', en: 'Calico Ryukin Goldfish', jp: 'リュウキン (琉金)', jpSpeak: 'リュウキン',
+      shape: 'ryukin', bodyCol: '#fb7185', patchCol: '#fef08a', wenCol: '#e11d48', finCol: 'rgba(253,164,175,0.85)',
+      buyPrice: 50, baseSell: 120, startCm: 6.5, maxCm: 17.0, dailyGrowthCm: 0.36, speed: 62, diet: 'veggie',
+      idealTemp: [21, 27], idealPh: [6.8, 7.6], nh3Tolerance: 0.05,
+      desc: 'Gù lưng cao đặc trưng, vây đuôi dài xòe rộng, rất thích rỉa rau cải tươi.'
+    },
+    {
+      id: 'koi_kohaku', name: 'Koi Kohaku', en: 'Kohaku Nishikigoi', jp: 'コウハク (紅白錦鯉)', jpSpeak: 'コウハク',
+      shape: 'koi', bodyCol: '#f8fafc', patchCol: '#e11d48', wenCol: '#e11d48', finCol: '#fed7aa',
+      buyPrice: 85, baseSell: 220, startCm: 11.5, maxCm: 34.0, dailyGrowthCm: 0.62, speed: 78, diet: 'all',
+      idealTemp: [20, 27], idealPh: [6.9, 7.8], nh3Tolerance: 0.055,
+      desc: 'Quốc ngư Nhật Bản với mảng đỏ Hi rực rỡ trên nền trắng Shiroji, lớn bền theo ngày.'
+    },
+    {
+      id: 'koi_showa', name: 'Koi Showa Tam Sắc', en: 'Showa Sanshoku Koi', jp: 'ショウワ (昭和三色)', jpSpeak: 'ショウワ',
+      shape: 'koi', bodyCol: '#1e293b', patchCol: '#ef4444', wenCol: '#f8fafc', finCol: '#94a3b8',
+      buyPrice: 110, baseSell: 280, startCm: 12.0, maxCm: 36.0, dailyGrowthCm: 0.65, speed: 80, diet: 'pellet',
+      idealTemp: [20, 27], idealPh: [6.9, 7.8], nh3Tolerance: 0.055,
+      desc: 'Nền đen tuyền Sumi hùng dũng điểm mảng đỏ và trắng cân đối, giá trị cao khi nuôi lớn.'
+    },
+    {
+      id: 'discus', name: 'Cá Dĩa Bồ Câu Đỏ', en: 'Pigeon Blood Discus', jp: 'ディスカス', jpSpeak: 'ディスカス',
+      shape: 'discus', bodyCol: '#fb923c', patchCol: '#dc2626', wenCol: '#38bdf8', finCol: '#38bdf8',
+      buyPrice: 120, baseSell: 300, startCm: 7.5, maxCm: 19.0, dailyGrowthCm: 0.32, speed: 56, diet: 'spirulina',
+      idealTemp: [26.5, 30], idealPh: [6.2, 7.0], nh3Tolerance: 0.03,
+      desc: 'Nữ hoàng cá cảnh: nhạy cảm với NH3 và nước lạnh; cần nước sạch ấm để bung màu ngọc bích.'
+    },
+    {
+      id: 'arowana', name: 'Ngân Long (Cá Rồng)', en: 'Silver Arowana', jp: 'シルバーアロワナ', jpSpeak: 'シルバーアロワナ',
+      shape: 'arowana', bodyCol: '#cbd5e1', patchCol: '#67e8f9', wenCol: '#f59e0b', finCol: '#94a3b8',
+      buyPrice: 185, baseSell: 480, startCm: 15.0, maxCm: 45.0, dailyGrowthCm: 0.78, speed: 88, diet: 'pellet',
+      idealTemp: [25, 29], idealPh: [6.5, 7.3], nh3Tolerance: 0.04,
+      desc: 'Vảy lớn ánh bạc lấp lánh, bơi uy nghi tầng mặt và lao đớp mồi cực nhanh!'
+    },
+    {
+      id: 'guppy_koi', name: 'Bảy Màu Koi Đỏ', en: 'Albino Koi Guppy', jp: 'グッピー', jpSpeak: 'グッピー',
+      shape: 'guppy', bodyCol: '#fde68a', patchCol: '#f43f5e', wenCol: '#f43f5e', finCol: '#fb7185',
+      buyPrice: 25, baseSell: 62, startCm: 2.6, maxCm: 6.0, dailyGrowthCm: 0.14, speed: 74, diet: 'all',
+      idealTemp: [23, 28], idealPh: [6.8, 7.6], nh3Tolerance: 0.05,
+      desc: 'Nhỏ nhắn sinh động, đầu đỏ đuôi đỏ rực rỡ, bơi nhanh thành đàn vui mắt.'
+    }
+  ];
+
+  const FOODS = {
+    pellet:    { id: 'pellet', name: 'Cám Đạm 42%', en: 'High-Protein Pellet', color: '#b45309', sinkSpeed: 30, sizeMult: 1.25, colorAdd: 1.1, hungerAdd: 26, nh3Add: 0.009, dirtAdd: 1.8 },
+    veggie:    { id: 'veggie', name: 'Rau Cải Vườn', en: 'Fresh Hydroponic Greens', color: '#22c55e', sinkSpeed: 16, sizeMult: 0.85, colorAdd: 1.8, hungerAdd: 20, nh3Add: 0.003, dirtAdd: 0.7 },
+    spirulina: { id: 'spirulina', name: 'Tảo Spirulina', en: 'Color-Enhancing Spirulina', color: '#06b6d4', sinkSpeed: 22, sizeMult: 1.0, colorAdd: 3.4, hungerAdd: 22, nh3Add: 0.004, dirtAdd: 0.9 }
+  };
+
+  const JP_ORDER_TEMPLATES = [
+    {
+      id: 'ord1', customer: 'Ông Tanaka (Nghệ nhân Koi)',
+      jpHtml: '<ruby>白<rt>しろ</rt></ruby>くて<ruby>頭<rt>あたま</rt></ruby>が<ruby>赤<rt>あか</rt></ruby>い<ruby>オランダ<rt>オランダ</rt></ruby>（<ruby>ランク<rt>ランク</rt></ruby>A<ruby>以上<rt>いじょう</rt></ruby>）を<ruby>一匹<rt>いっぴき</rt></ruby>ください。',
+      jpPlain: '白くて頭が赤いオランダをいっぴきください',
+      viTrans: 'Cho tôi 1 con Oranda thân trắng đầu đỏ (Hạng A trở lên).',
+      reqSpecies: 'oranda_redcap', minGradeRank: 2, rewardBonus: 95
+    },
+    {
+      id: 'ord2', customer: 'Cô Haruka (Nhà thiết kế Thủy sinh)',
+      jpHtml: '<ruby>丸<rt>まる</rt></ruby>くて<ruby>可愛<rt>かわい</rt></ruby>い<ruby>ランチュウ<rt>ランチュウ</rt></ruby>（<ruby>ランク<rt>ランク</rt></ruby>B<ruby>以上<rt>いじょう</rt></ruby>）を<ruby>探<rt>さが</rt></ruby>しています！',
+      jpPlain: '丸くて可愛いランチュウを探しています',
+      viTrans: 'Tôi đang tìm 1 chú Ranchu tròn trĩnh dễ thương (Hạng B trở lên)!',
+      reqSpecies: 'ranchu', minGradeRank: 1, rewardBonus: 80
+    },
+    {
+      id: 'ord3', customer: 'Bác Sato (Chủ Vườn Thiền Kyoto)',
+      jpHtml: '<ruby>立派<rt>りっぱ</rt></ruby>な<ruby>紅白<rt>こうはく</rt></ruby>の<ruby>錦鯉<rt>にしきごい</rt></ruby>（<ruby>ランク<rt>ランク</rt></ruby>A<ruby>以上<rt>いじょう</rt></ruby>）を<ruby>一匹<rt>いっぴき</rt></ruby><ruby>譲<rt>ゆず</rt></ruby>ってください。',
+      jpPlain: '立派な紅白の錦鯉を一匹譲ってください',
+      viTrans: 'Hãy nhượng lại cho tôi 1 chú cá Koi Kohaku đỏ trắng oai vệ (Hạng A trở lên).',
+      reqSpecies: 'koi_kohaku', minGradeRank: 2, rewardBonus: 135
+    },
+    {
+      id: 'ord4', customer: 'Anh Kenji (Câu lạc bộ Cá Dĩa)',
+      jpHtml: '<ruby>色<rt>いろ</rt></ruby>が<ruby>鮮<rt>あざ</rt></ruby>やかな<ruby>ディスカス<rt>ディスカス</rt></ruby>（<ruby>ランク<rt>ランク</rt></ruby>S）はいますか？',
+      jpPlain: '色が鮮やかなディスカスはいますか',
+      viTrans: 'Bạn có chú cá Dĩa (Discus) nào lên màu rực rỡ (Hạng S) không?',
+      reqSpecies: 'discus', minGradeRank: 3, rewardBonus: 180
+    },
+    {
+      id: 'ord5', customer: 'Ngài Yamamoto (Sưu tầm Cá Rồng)',
+      jpHtml: '<ruby>銀色<rt>ぎんいろ</rt></ruby>に<ruby>輝<rt>かがや</rt></ruby>く<ruby>大<rt>おお</rt></ruby>きな<ruby>アロワナ<rt>アロワナ</rt></ruby>（<ruby>ランク<rt>ランク</rt></ruby>A<ruby>以上<rt>いじょう</rt></ruby>）を<ruby>注文<rt>ちゅうもん</rt></ruby>します。',
+      jpPlain: '銀色に輝く大きなアロワナを注文します',
+      viTrans: 'Tôi đặt mua 1 con Ngân Long (Arowana) lớn ánh bạc (Hạng A trở lên).',
+      reqSpecies: 'arowana', minGradeRank: 2, rewardBonus: 240
+    }
+  ];
+
+  const VOCAB_BANK = [
+    { id: 'v1', lang: 'EN', word: 'Ammonia (NH3)', reading: '/əˈmoʊniə/', meaning: 'Khí độc NH3 sinh ra từ phân cá & thức ăn thừa — gây bỏ ăn, cháy mang và chết cá', cat: 'Water Chemistry' },
+    { id: 'v2', lang: 'EN', word: 'Nitrite (NO2)', reading: '/ˈnaɪtraɪt/', meaning: 'Độc tố trung gian NO2 trước khi vi sinh chuyển hóa thành Nitrat an toàn', cat: 'Water Chemistry' },
+    { id: 'v3', lang: 'EN', word: 'Dissolved Oxygen (DO)', reading: '/dɪˈzɒlvd ˈɒksɪdʒən/', meaning: 'Oxy hòa tan (mg/L) — dưới 5.0 mg/L cá sẽ nổi đầu ngáp khí trên mặt nước', cat: 'Water Chemistry' },
+    { id: 'v4', lang: 'EN', word: 'Appetite Loss', reading: '/ˈæpɪtaɪt lɒs/', meaning: 'Hiện tượng cá biếng ăn / bỏ mồi do stress môi trường hoặc nhiễm độc nước', cat: 'Fish Health' },
+    { id: 'v5', lang: 'JP', word: '水質悪化 (すいしつあっか)', reading: 'Suishitsu akka', meaning: 'Chất lượng nước xấu đi / ô nhiễm nước bể', cat: 'Aquarium JP' },
+    { id: 'v6', lang: 'JP', word: '餌食い (えさぐい)', reading: 'Esagui', meaning: 'Sức ăn / độ háu ăn của cá khi thả mồi', cat: 'Aquarium JP' },
+    { id: 'v7', lang: 'JP', word: '水換え (みずかえ)', reading: 'Mizukae', meaning: 'Thay nước định kỳ để giảm độc tố trong bể', cat: 'Aquarium JP' },
+    { id: 'v8', lang: 'JP', word: '水槽増設 (すいそうぞうせつ)', reading: 'Suisō zōsetsu', meaning: 'Mở rộng thêm nhiều bể nuôi cá mới', cat: 'Aquarium JP' }
+  ];
+
+  /* ==================== 3. MULTI-TANK STATE & REALISTIC ECOLOGY ==================== */
+  const state = {
+    money: 450,
+    day: 1,
+    hour: 9.5,
+    activeTankIdx: 0,
+    furigana: true,
+    arLens: false,
+
+    foods: { pellet: 28, veggie: 16, spirulina: 12 },
+    activeFoodType: 'pellet',
+
+    tanks: [],
+    selectedFishId: null,
+    orders: [],
+    savedVocabIds: ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8']
+  };
+
+  function getActiveTank() { return state.tanks[state.activeTankIdx] || state.tanks[0]; }
+  function getTankSlot(idx) { return TANK_SLOTS[idx] || TANK_SLOTS[0]; }
+  function getSpecies(id) { return FISH_SPECIES.find(s => s.id === id) || FISH_SPECIES[0]; }
+
+  function computeGrade(fish) {
+    const sp = getSpecies(fish.speciesId);
+    const sizeRatio = (fish.cm - sp.startCm * 0.8) / Math.max(1, sp.maxCm - sp.startCm * 0.8);
+    const score = Math.max(0, sizeRatio) * 44 + fish.colorPct * 0.36 + fish.health * 0.20;
+    if (score >= 88) return { label: 'Hạng SSS', rank: 4, mult: 2.45, tagClass: 'tag-coral' };
+    if (score >= 76) return { label: 'Hạng S',   rank: 3, mult: 1.85, tagClass: 'tag-amber' };
+    if (score >= 60) return { label: 'Hạng A',   rank: 2, mult: 1.38, tagClass: 'tag-green' };
+    if (score >= 44) return { label: 'Hạng B',   rank: 1, mult: 1.08, tagClass: 'tag-cyan' };
+    return { label: 'Hạng C', rank: 0, mult: 0.88, tagClass: 'tag-cyan' };
+  }
+
+  function getFishSellPrice(fish) {
+    const sp = getSpecies(fish.speciesId);
+    const gr = computeGrade(fish);
+    const sizeBonus = 0.65 + (fish.cm / sp.maxCm) * 0.90;
+    return Math.round(sp.baseSell * gr.mult * sizeBonus * (0.5 + 0.5 * (fish.health / 100)));
+  }
+
+  function createFishInstance(speciesId, opts) {
+    const sp = getSpecies(speciesId);
+    const o = opts || {};
+    const startCm = o.cm || Number((sp.startCm * (0.92 + Math.random() * 0.16)).toFixed(2));
+    return {
+      id: 'f_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      speciesId,
+      cm: startCm,
+      ageDays: o.ageDays || 1,
+      hunger: o.hunger !== undefined ? o.hunger : 58,
+      health: o.health || 98,
+      stress: o.stress || 4,
+      colorPct: o.colorPct || 65,
+
+      // Realistic Physics & Swimming Kinematics
+      nx: 0.20 + Math.random() * 0.60,
+      ny: sp.shape === 'arowana' ? (0.16 + Math.random() * 0.16) : (0.30 + Math.random() * 0.44),
+      vx: (Math.random() < 0.5 ? -1 : 1) * 0.04,
+      vy: 0,
+      facing: Math.random() < 0.5 ? 1 : -1,
+      bodyAngle: 0,
+      tailPhase: Math.random() * 6.28,
+      pectoralPhase: Math.random() * 6.28,
+      gillPhase: Math.random() * 6.28,
+
+      // Behavioral AI States: CRUISE, FORAGE_SAND, CHASE_FOOD, INSPECT_REFUSE, STARTLED, GASP_SURFACE
+      behavior: 'CRUISE',
+      targetX: 0.5,
+      targetY: 0.45,
+      aiTimer: 1.2 + Math.random() * 2.5,
+      startleTimer: 0,
+      refuseTimer: 0,
+      mouthOpen: 0,
+      chewTimer: 0
+    };
+  }
+
+  function createTankObject(slotIdx, initialFishes) {
+    const slot = getTankSlot(slotIdx);
+    const neons = [];
+    for (let i = 0; i < 9; i++) {
+      neons.push({
+        nx: 0.36 + (Math.random() - 0.5) * 0.15,
+        ny: 0.45 + (Math.random() - 0.5) * 0.12,
+        phase: Math.random() * 6.28
+      });
+    }
+    return {
+      slotIdx,
+      unlocked: slotIdx === 0,
+      water: {
+        temp: slot.idealTemp,
+        ph: slot.idealPh,
+        nh3: 0.015,
+        no2: 0.02,
+        o2: 8.2,
+        filterDirt: 14,
+        bioHealth: 94,
+        clarity: 96
+      },
+      fishes: initialFishes || [],
+      foodPellets: [],
+      gillCrumbs: [],
+      ripples: [],
+      bubbles: [],
+      neons,
+      shrimps: [
+        { nx: 0.22, dir: 1, timer: 2.2 },
+        { nx: 0.58, dir: -1, timer: 3.1 },
+        { nx: 0.76, dir: 1, timer: 1.8 }
+      ],
+      snails: [
+        { nx: 0.15, dir: 1 },
+        { nx: 0.82, dir: -1 }
+      ]
+    };
+  }
+
+  function initGame() {
+    state.tanks = [
+      createTankObject(0, [
+        createFishInstance('ranchu', { cm: 8.4, ageDays: 5, hunger: 52, colorPct: 76 }),
+        createFishInstance('oranda_redcap', { cm: 9.2, ageDays: 6, hunger: 48, colorPct: 80 }),
+        createFishInstance('koi_kohaku', { cm: 14.5, ageDays: 6, hunger: 55, colorPct: 78 }),
+        createFishInstance('guppy_koi', { cm: 3.4, ageDays: 4, hunger: 58, colorPct: 82 })
+      ]),
+      createTankObject(1, []),
+      createTankObject(2, []),
+      createTankObject(3, [])
+    ];
+    state.orders = [JP_ORDER_TEMPLATES[0], JP_ORDER_TEMPLATES[1], JP_ORDER_TEMPLATES[2]];
+  }
+
+  /* ==================== 4. BIOLOGICAL STRESS & APPETITE EVALUATOR ==================== */
+  function evaluateTankStress(tank) {
+    const w = tank.water;
+    const issues = [];
+    let severity = 0; // 0 = healthy, 1 = mild stress (slow growth), 2 = sick (refuses food), 3 = lethal!
+
+    if (w.nh3 > 0.12) { severity = Math.max(severity, 3); issues.push(`Ngộ độc NH3 cực cao (${w.nh3.toFixed(3)} mg/L)`); }
+    else if (w.nh3 > 0.055) { severity = Math.max(severity, 2); issues.push(`NH3 cao (${w.nh3.toFixed(3)}) gây biếng ăn`); }
+    else if (w.nh3 > 0.032) { severity = Math.max(severity, 1); issues.push(`NH3 hơi cao (${w.nh3.toFixed(3)})`); }
+
+    if (w.no2 > 0.25) { severity = Math.max(severity, 3); issues.push(`Ngộ độc Nitrit NO2 (${w.no2.toFixed(2)} mg/L)`); }
+    else if (w.no2 > 0.10) { severity = Math.max(severity, 2); issues.push(`NO2 cao (${w.no2.toFixed(2)})`); }
+
+    if (w.o2 < 4.2) { severity = Math.max(severity, 3); issues.push(`Thiếu Oxy nghiêm trọng (${w.o2.toFixed(1)} mg/L)`); }
+    else if (w.o2 < 5.8) { severity = Math.max(severity, 2); issues.push(`Oxy thấp (${w.o2.toFixed(1)} mg/L) — cá nổi đầu`); }
+
+    if (w.ph < 5.9 || w.ph > 8.3) { severity = Math.max(severity, 3); issues.push(`Sốc pH (${w.ph.toFixed(2)})`); }
+    else if (w.ph < 6.4 || w.ph > 7.9) { severity = Math.max(severity, 2); issues.push(`pH lệch chuẩn (${w.ph.toFixed(2)})`); }
+
+    if (w.temp < 19.5 || w.temp > 32.5) { severity = Math.max(severity, 2); issues.push(`Nhiệt độ bất lợi (${w.temp.toFixed(1)}°C)`); }
+
+    return { severity, issues };
+  }
+
+  function getFishStatusInfo(fish, tank) {
+    const sp = getSpecies(fish.speciesId);
+    const env = evaluateTankStress(tank);
+    const tempBad = tank.water.temp < sp.idealTemp[0] || tank.water.temp > sp.idealTemp[1];
+    const phBad = tank.water.ph < sp.idealPh[0] || tank.water.ph > sp.idealPh[1];
+
+    if (fish.health < 35 || env.severity >= 3) {
+      return { code: 'CRITICAL', label: 'Nguy kịch!', tagClass: 'tag-coral', appetite: 0.05, growthMult: 0, note: 'Cá nhiễm độc nặng, bỏ ăn hoàn toàn — hãy thay nước, châm vi sinh & dưỡng thuốc ngay!' };
+    }
+    if (fish.health < 65 || env.severity === 2 || tank.water.nh3 > sp.nh3Tolerance) {
+      return { code: 'SICK_ANOREXIC', label: 'Biếng ăn / Stress', tagClass: 'tag-coral', appetite: 0.18, growthMult: 0.15, note: 'Cá mệt mỏi do nước bẩn/lệch pH hoặc NH3 cao: bơi chậm, ngửi mồi rồi quay đi, gần như ngừng lớn.' };
+    }
+    if (env.severity === 1 || tempBad || phBad) {
+      return { code: 'MILD_STRESS', label: 'Kém ăn · Chậm lớn', tagClass: 'tag-amber', appetite: 0.58, growthMult: 0.45, note: `Môi trường chưa tối ưu cho ${sp.name} (ưa ${sp.idealTemp[0]}–${sp.idealTemp[1]}°C, pH ${sp.idealPh[0]}–${sp.idealPh[1]}).` };
+    }
+    return { code: 'HEALTHY', label: 'Khỏe mạnh · Háu ăn', tagClass: 'tag-green', appetite: 1.0, growthMult: 1.0, note: 'Nước sạch giàu oxy: cá bơi linh hoạt, phản xạ đớp mồi nhanh và phát triển đều đặn.' };
+  }
+
+  /* ==================== 5. CANVAS SETUP & PANORAMIC GEOMETRY ==================== */
+  const canvas = document.getElementById('aqCanvas');
+  const ctx = canvas.getContext('2d');
+  let W = window.innerWidth, H = window.innerHeight, DPR = Math.min(window.devicePixelRatio || 1, 2);
+  const uiBounds = { topMargin: 96, bottomClearance: 76, dockCollapsed: false };
+
+  // Dynamically measure real HUD & bottom dock height so the tank never gets clipped or covered
+  function measureUiBounds() {
+    const topL = document.getElementById('hudTopLeft');
+    const topR = document.getElementById('hudTopRight');
+    const dock = document.getElementById('bottomDock');
+    const insp = document.getElementById('fishInspector');
+    const banner = document.getElementById('centerBanner');
+
+    const topBottom = Math.max(
+      topL ? topL.getBoundingClientRect().bottom : 70,
+      topR ? topR.getBoundingClientRect().bottom : 48
+    );
+    uiBounds.topMargin = Math.max(76, Math.ceil(topBottom) + 22);
+
+    if (uiBounds.dockCollapsed) {
+      uiBounds.bottomClearance = 44;
+    } else if (dock) {
+      const dr = dock.getBoundingClientRect();
+      uiBounds.bottomClearance = Math.max(58, Math.ceil(H - dr.top) + 12);
+    } else {
+      uiBounds.bottomClearance = 74;
+    }
+
+    if (insp) insp.style.bottom = `${uiBounds.bottomClearance + 8}px`;
+    if (banner) banner.style.top = `${uiBounds.topMargin + 6}px`;
+  }
+
+  window.toggleBottomDock = function() {
+    uiBounds.dockCollapsed = !uiBounds.dockCollapsed;
+    document.getElementById('bottomDock').classList.toggle('dock-hidden', uiBounds.dockCollapsed);
+    document.getElementById('dockReopenBtn').classList.toggle('show', uiBounds.dockCollapsed);
+    measureUiBounds();
+  };
+
+  function resizeAll() {
+    W = window.innerWidth || document.documentElement.clientWidth || 800;
+    H = window.innerHeight || document.documentElement.clientHeight || 600;
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    if (W < 2 || H < 2) return;
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    measureUiBounds();
+  }
+  window.addEventListener('resize', resizeAll);
+
+  // Full-Viewport Panoramic Tank Layout with guaranteed clearance above #bottomDock & below Top HUD
+  function getLayout() {
+    const tankW = Math.min(W - 26, Math.max(320, W * 0.96));
+    const tankX = (W - tankW) * 0.5;
+    const tankY = uiBounds.topMargin;
+    const tankH = Math.max(190, H - uiBounds.topMargin - uiBounds.bottomClearance);
+    const waterTopY = tankY + 26;
+    const sandTopY = tankY + tankH - 34;
+    return { tankX, tankY, tankW, tankH, waterTopY, sandTopY };
+  }
+
+  /* ==================== 6. REALISTIC FEEDING, SWIMMING, DEATH & ECOLOGY LOOP ==================== */
+  let bannerTimer = null;
+  function showBanner(msg, dur) {
+    const el = document.getElementById('centerBanner');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => el.classList.remove('show'), dur || 2800);
+  }
+
+  window.selectFood = function(id) {
+    state.activeFoodType = id;
+    ['pellet', 'veggie', 'spirulina'].forEach(k => {
+      document.getElementById(`foodBtn_${k}`).classList.toggle('btn-active', k === id);
+    });
+  };
+
+  window.dropFoodCluster = function(normX) {
+    SFX.ensure();
+    const tank = getActiveTank();
+    const fType = FOODS[state.activeFoodType];
+    if ((state.foods[fType.id] || 0) <= 0) {
+      showBanner(`🍽 Đã hết ${fType.name}! Mở Cửa Hàng Cá & Thức Ăn để mua thêm.`);
+      openModal('modalBreed');
+      return;
+    }
+    state.foods[fType.id]--;
+    SFX.sprinkle();
+
+    const L = getLayout();
+    const centerNx = Math.max(0.08, Math.min(0.92, normX));
+    for (let i = 0; i < 6; i++) {
+      const pNx = Math.max(0.06, Math.min(0.94, centerNx + (Math.random() - 0.5) * 0.10));
+      tank.foodPellets.push({
+        id: 'p_' + Math.random(),
+        type: fType,
+        nx: pNx,
+        ny: 0.03 + Math.random() * 0.025,
+        vy: 0.026 + (fType.sinkSpeed / 1100) + Math.random() * 0.012,
+        wobble: Math.random() * 6.28,
+        r: fType.id === 'veggie' ? 3.8 : 3.0,
+        age: 0
+      });
+    }
+    tank.ripples.push({ x: L.tankX + centerNx * L.tankW, r: 4, maxR: 38, alpha: 0.85 });
+
+    // Startle nearby fish briefly if water splash happens right above their heads!
+    tank.fishes.forEach(f => {
+      if (Math.abs(f.nx - centerNx) < 0.09 && f.ny < 0.25) {
+        f.startleTimer = 0.45;
+        f.vx += (f.nx >= centerNx ? 1 : -1) * 0.14;
+      }
+    });
+    syncHud();
+  };
+
+  function simulateTankTick(tank, dt, isActive) {
+    const slot = getTankSlot(tank.slotIdx);
+    const w = tank.water;
+    const L = getLayout();
+
+    // 1. Realistic Water Chemistry Drift
+    const bioload = tank.fishes.length / Math.max(6, slot.maxFish * 0.75);
+    const filterEff = Math.max(0.15, ((100 - w.filterDirt) * 0.45 + w.bioHealth * 0.55) / 100);
+
+    w.filterDirt = Math.min(100, w.filterDirt + dt * (0.14 * bioload + 0.02));
+    w.bioHealth = Math.max(25, w.bioHealth - dt * 0.025);
+    // Temperature slowly drifts toward ambient 28.5°C if unchecked
+    w.temp += (28.5 - w.temp) * dt * 0.0025;
+    // pH drifts slightly acidic with organic waste
+    w.ph = Math.max(5.5, Math.min(8.6, w.ph - dt * 0.0018 * bioload));
+
+    const nh3In = dt * 0.00042 * bioload * (1.45 - filterEff);
+    const nh3ToNo2 = dt * 0.00038 * (w.bioHealth / 100);
+    w.nh3 = Math.max(0.004, Math.min(0.30, w.nh3 + nh3In - nh3ToNo2));
+    w.no2 = Math.max(0.005, Math.min(0.45, w.no2 + nh3ToNo2 * 0.85 - dt * 0.00034 * (w.bioHealth / 100)));
+    w.o2 = Math.max(3.4, Math.min(9.2, 8.5 - bioload * 0.45 - (w.filterDirt / 100) * 1.4 - Math.max(0, w.temp - 27) * 0.18));
+    w.clarity = Math.max(35, Math.min(100, 100 - w.filterDirt * 0.52 - w.nh3 * 95));
+
+    // 2. Sinking Food Pellets & Uneaten Decay
+    for (let i = tank.foodPellets.length - 1; i >= 0; i--) {
+      const p = tank.foodPellets[i];
+      p.age += dt;
+      p.wobble += dt * 3.2;
+      if (p.ny < 0.91) {
+        p.ny += p.vy * dt;
+        p.nx += Math.sin(p.wobble) * dt * 0.007;
+      } else {
+        // Uneaten food rotting on sand spikes NH3 & dirt!
+        w.nh3 = Math.min(0.30, w.nh3 + p.type.nh3Add * dt * 0.55);
+        w.filterDirt = Math.min(100, w.filterDirt + p.type.dirtAdd * dt * 0.35);
+        if (p.age > 22) tank.foodPellets.splice(i, 1);
+      }
+    }
+
+    // 3. Gill Crumbs & Bubbles
+    for (let i = tank.gillCrumbs.length - 1; i >= 0; i--) {
+      const gc = tank.gillCrumbs[i];
+      gc.nx += gc.vx * dt;
+      gc.ny += gc.vy * dt;
+      gc.alpha -= dt * 0.85;
+      if (gc.alpha <= 0) tank.gillCrumbs.splice(i, 1);
+    }
+
+    if (isActive && Math.random() < dt * (w.o2 > 6 ? 8 : 3)) {
+      tank.bubbles.push({
+        nx: 0.90 + (Math.random() - 0.5) * 0.03,
+        ny: 0.90,
+        r: 1.4 + Math.random() * 2.1,
+        vy: 0.21 + Math.random() * 0.09,
+        wobble: Math.random() * 6.28
+      });
+    }
+    for (let i = tank.bubbles.length - 1; i >= 0; i--) {
+      const b = tank.bubbles[i];
+      b.wobble += dt * 5;
+      b.ny -= b.vy * dt;
+      b.nx += Math.sin(b.wobble) * dt * 0.006;
+      if (b.ny <= 0.04) {
+        if (isActive) tank.ripples.push({ x: L.tankX + b.nx * L.tankW, r: 2, maxR: 11, alpha: 0.42 });
+        tank.bubbles.splice(i, 1);
+      }
+    }
+    for (let i = tank.ripples.length - 1; i >= 0; i--) {
+      const rp = tank.ripples[i];
+      rp.r += dt * 26;
+      rp.alpha -= dt * 0.92;
+      if (rp.alpha <= 0 || rp.r >= rp.maxR) tank.ripples.splice(i, 1);
+    }
+
+    // 4. Realistic Fish Physiology, Slow Growth, Appetite Loss, Death & Natural Motion
+    const env = evaluateTankStress(tank);
+    for (let i = tank.fishes.length - 1; i >= 0; i--) {
+      const f = tank.fishes[i];
+      const sp = getSpecies(f.speciesId);
+      const stInfo = getFishStatusInfo(f, tank);
+
+      // Slow realistic hunger & slow daily growth
+      f.hunger = Math.max(0, f.hunger - dt * 0.24);
+      if (f.chewTimer > 0) f.chewTimer = Math.max(0, f.chewTimer - dt);
+      if (f.startleTimer > 0) f.startleTimer = Math.max(0, f.startleTimer - dt);
+      if (f.refuseTimer > 0) f.refuseTimer = Math.max(0, f.refuseTimer - dt);
+
+      // Health & Stress impact from water parameters + starvation
+      if (env.severity >= 3 || f.hunger <= 2) {
+        f.health = Math.max(0, f.health - dt * 1.15);
+        f.stress = Math.min(100, f.stress + dt * 2.4);
+      } else if (env.severity === 2 || w.nh3 > sp.nh3Tolerance) {
+        f.health = Math.max(0, f.health - dt * 0.42);
+        f.stress = Math.min(100, f.stress + dt * 1.1);
+      } else if (env.severity === 1) {
+        f.health = Math.max(25, f.health - dt * 0.08);
+        f.stress = Math.min(65, f.stress + dt * 0.3);
+      } else {
+        // Clean water gradually restores health & color
+        if (f.hunger > 35) f.health = Math.min(100, f.health + dt * 0.35);
+        f.stress = Math.max(0, f.stress - dt * 0.65);
+      }
+
+      // Passive very slow growth over time when well-fed & healthy (1 full game day = 24h)
+      if (f.hunger > 50 && stInfo.growthMult > 0.3) {
+        const dayFrac = (dt * 0.06) / 24;
+        f.cm = Math.min(sp.maxCm, Number((f.cm + sp.dailyGrowthCm * stInfo.growthMult * dayFrac).toFixed(3)));
+      }
+
+      // Check for Fish Mortality if health reaches 0!
+      if (f.health <= 0.1) {
+        tank.fishes.splice(i, 1);
+        w.nh3 = Math.min(0.30, w.nh3 + 0.035);
+        if (state.selectedFishId === f.id) closeInspector();
+        if (isActive) {
+          SFX.warn();
+          showBanner(`💀 Rất tiếc! ${sp.name} trong ${slot.name} đã chết do độc tố nước / kiệt sức!`, 4200);
+        }
+        continue;
+      }
+
+      // Realistic Behavioral State Machine
+      const mobility = (0.35 + 0.65 * (f.health / 100)) * (stInfo.code === 'CRITICAL' ? 0.45 : 1.0);
+      f.gillPhase += dt * (env.severity >= 2 ? 14 : 6.5);
+      f.pectoralPhase += dt * (5.5 + mobility * 4);
+
+      if (f.startleTimer > 0) {
+        // Darting away when startled
+        f.behavior = 'STARTLED';
+        f.vx *= Math.pow(0.25, dt);
+        f.vy *= Math.pow(0.25, dt);
+        if (Math.abs(f.vx) > 0.003) f.facing = f.vx >= 0 ? 1 : -1;
+        f.tailPhase += dt * 22;
+      } else if (w.o2 < 5.6 || stInfo.code === 'CRITICAL') {
+        // Gasping at water surface due to low O2 / Ammonia poisoning
+        f.behavior = 'GASP_SURFACE';
+        f.targetY = 0.07 + Math.sin(f.id.charCodeAt(2) + performance.now() * 0.002) * 0.02;
+        f.vy += (f.targetY - f.ny) * dt * 1.4;
+        f.vx += (Math.sin(performance.now() * 0.001 + i) * 0.02 - f.vx) * dt * 1.5;
+        f.mouthOpen = 0.35 + Math.abs(Math.sin(performance.now() * 0.008)) * 0.45;
+        f.tailPhase += dt * 4.5;
+      } else {
+        // Check for Food Pellets
+        let chosenPellet = null;
+        let bestScore = Infinity;
+        if (f.hunger < 92 && tank.foodPellets.length > 0 && f.refuseTimer <= 0) {
+          tank.foodPellets.forEach(p => {
+            const d = Math.hypot((p.nx - f.nx) * 1.6, p.ny - f.ny);
+            const pref = sp.diet === p.type.id ? 0.78 : 1.0;
+            if (d * pref < bestScore) { bestScore = d * pref; chosenPellet = p; }
+          });
+        }
+
+        if (chosenPellet && stInfo.appetite >= 0.15) {
+          const dx = chosenPellet.nx - f.nx;
+          const dy = chosenPellet.ny - f.ny;
+          const dist = Math.hypot(dx, dy);
+          if (Math.abs(dx) > 0.003) f.facing = dx >= 0 ? 1 : -1;
+
+          // If fish is sick/anorexic, it swims slowly to sniff pellet and turns away refusing to eat!
+          if (stInfo.code === 'SICK_ANOREXIC' && dist < 0.055) {
+            f.behavior = 'INSPECT_REFUSE';
+            f.refuseTimer = 4.5;
+            f.vx = -f.facing * 0.035;
+            f.vy = 0.015;
+            f.mouthOpen = 0;
+          } else {
+            f.behavior = 'CHASE_FOOD';
+            const strikeRange = 0.068;
+            f.mouthOpen = dist < strikeRange ? Math.min(1, (1 - dist / strikeRange) * 1.35) : Math.max(0, f.mouthOpen - dt * 5);
+
+            const chaseMult = (1.55 + (1 - f.hunger / 100) * 0.55) * stInfo.appetite * mobility;
+            const maxSpd = (sp.speed / 780) * chaseMult;
+            const ang = Math.atan2(dy, dx);
+            f.vx += (Math.cos(ang) * maxSpd - f.vx) * Math.min(1, dt * 5.2);
+            f.vy += (Math.sin(ang) * maxSpd - f.vy) * Math.min(1, dt * 5.2);
+            f.tailPhase += dt * (8.5 + chaseMult * 4.5);
+
+            // Mouth reaches pellet -> Gulp, eject tiny gill crumbs, slow incremental growth!
+            const mouthX = f.nx + f.facing * (0.020 + (f.cm / 46) * 0.024);
+            const mouthY = f.ny;
+            if (Math.hypot(chosenPellet.nx - mouthX, chosenPellet.ny - mouthY) < 0.030) {
+              const pIdx = tank.foodPellets.indexOf(chosenPellet);
+              if (pIdx !== -1) tank.foodPellets.splice(pIdx, 1);
+              if (isActive) SFX.gulp();
+              f.mouthOpen = 0;
+              f.chewTimer = 1.4;
+              f.hunger = Math.min(100, f.hunger + chosenPellet.type.hungerAdd);
+
+              // Realistic slow growth per feeding (0.06 - 0.16 cm per meal!)
+              const mealCm = (sp.dailyGrowthCm * 0.28) * chosenPellet.type.sizeMult * stInfo.growthMult;
+              f.cm = Math.min(sp.maxCm, Number((f.cm + mealCm).toFixed(2)));
+              f.colorPct = Math.min(100, Number((f.colorPct + chosenPellet.type.colorAdd * stInfo.growthMult).toFixed(1)));
+              f.health = Math.min(100, f.health + 0.8);
+
+              if (isActive) {
+                tank.ripples.push({ x: L.tankX + mouthX * L.tankW, r: 3, maxR: 16, alpha: 0.6 });
+                for (let c = 0; c < 3; c++) {
+                  tank.gillCrumbs.push({
+                    nx: f.nx - f.facing * 0.01,
+                    ny: f.ny + 0.005,
+                    vx: -f.facing * (0.015 + Math.random() * 0.015),
+                    vy: 0.012 + Math.random() * 0.015,
+                    alpha: 0.75
+                  });
+                }
+                if (state.selectedFishId === f.id) updateInspector();
+              }
+            }
+          }
+        } else {
+          // Natural Cruising & Bottom Foraging when hungry
+          f.mouthOpen = f.chewTimer > 0 ? Math.abs(Math.sin(f.chewTimer * 15)) * 0.42 : Math.max(0, f.mouthOpen - dt * 4);
+          f.aiTimer -= dt;
+          if (f.aiTimer <= 0 || Math.hypot(f.targetX - f.nx, f.targetY - f.ny) < 0.04) {
+            if (f.hunger < 42 && sp.shape !== 'arowana' && Math.random() < 0.55) {
+              // Forage along sand/stones looking for algae & fallen crumbs
+              f.behavior = 'FORAGE_SAND';
+              f.aiTimer = 2.6 + Math.random() * 2.5;
+              f.targetX = 0.12 + Math.random() * 0.76;
+              f.targetY = 0.84 + Math.random() * 0.05;
+            } else {
+              f.behavior = 'CRUISE';
+              f.aiTimer = 2.8 + Math.random() * 3.6;
+              f.targetX = 0.10 + Math.random() * 0.80;
+              f.targetY = sp.shape === 'arowana' ? (0.14 + Math.random() * 0.22) : (0.20 + Math.random() * 0.60);
+            }
+          }
+          const dx = f.targetX - f.nx;
+          const dy = f.targetY - f.ny;
+          const ang = Math.atan2(dy, dx);
+          const cruiseSpd = (sp.speed / 1080) * mobility;
+          f.vx += (Math.cos(ang) * cruiseSpd - f.vx) * Math.min(1, dt * 1.9);
+          f.vy += (Math.sin(ang) * cruiseSpd - f.vy) * Math.min(1, dt * 1.9);
+          if (Math.abs(f.vx) > 0.004) f.facing = f.vx >= 0 ? 1 : -1;
+          f.tailPhase += dt * (3.6 + mobility * 3.2);
+        }
+      }
+
+      f.nx = Math.max(0.06, Math.min(0.94, f.nx + f.vx * dt));
+      f.ny = Math.max(0.07, Math.min(0.89, f.ny + f.vy * dt));
+      const targetPitch = Math.max(-0.34, Math.min(0.34, f.vy * 2.2)) * f.facing;
+      f.bodyAngle += (targetPitch - f.bodyAngle) * Math.min(1, dt * 6);
+    }
+
+    // 5. Neon Tetra School & Bottom Critters
+    const leadX = 0.48 + Math.sin(performance.now() * 0.0005 + tank.slotIdx) * 0.24;
+    const leadY = 0.46 + Math.cos(performance.now() * 0.0008 + tank.slotIdx) * 0.10;
+    tank.neons.forEach((n, idx) => {
+      n.phase += dt * 11;
+      const offX = ((idx % 3) - 1) * 0.024;
+      const offY = (Math.floor(idx / 3) - 1) * 0.022;
+      n.nx += ((leadX + offX) - n.nx) * Math.min(1, dt * 2.2);
+      n.ny += ((leadY + offY) - n.ny) * Math.min(1, dt * 2.2);
+    });
+    tank.shrimps.forEach(s => {
+      s.timer -= dt;
+      if (s.timer <= 0) { s.timer = 2 + Math.random() * 3; s.dir *= -1; }
+      s.nx = Math.max(0.08, Math.min(0.92, s.nx + s.dir * dt * 0.016));
+    });
+    tank.snails.forEach(sn => {
+      sn.nx += sn.dir * dt * 0.0035;
+      if (sn.nx > 0.92) sn.dir = -1;
+      if (sn.nx < 0.08) sn.dir = 1;
+    });
+  }
+
+  function update(dt) {
+    state.hour += dt * 0.06;
+    if (state.hour >= 24) {
+      state.hour -= 24;
+      state.day++;
+      state.tanks.forEach(tk => tk.fishes.forEach(f => f.ageDays++));
+    }
+
+    state.tanks.forEach((tk, idx) => {
+      if (tk.unlocked) simulateTankTick(tk, dt, idx === state.activeTankIdx);
+    });
+
+    if (state.selectedFishId) updateInspector();
+    syncHud();
+  }
+
+  /* ==================== 7. PANORAMIC AQUARIUM & ANATOMICAL FISH RENDERER ==================== */
+  function renderScene(t) {
+    if (W < 2 || H < 2) return;
+    const L = getLayout();
+    const tank = getActiveTank();
+    const slot = getTankSlot(tank.slotIdx);
+    const w = tank.water;
+    const env = evaluateTankStress(tank);
+
+    ctx.clearRect(0, 0, W, H);
+
+    // Solarpunk Room Backdrop
+    const bgG = ctx.createLinearGradient(0, 0, 0, H);
+    bgG.addColorStop(0, '#07151a');
+    bgG.addColorStop(0.6, '#091b21');
+    bgG.addColorStop(1, '#050e12');
+    ctx.fillStyle = bgG;
+    ctx.fillRect(0, 0, W, H);
+
+    // Overhead Solarpunk LED Light Bar (themed by tank slot)
+    const barW = L.tankW * 0.94;
+    const barX = L.tankX + (L.tankW - barW) * 0.5;
+    const barY = L.tankY - 14;
+    ctx.fillStyle = '#18292e';
+    ctx.beginPath(); ctx.roundRect(barX, barY, barW, 11, 5); ctx.fill();
+    const ledCol = slot.theme === 'amber' ? '#fb923c' : slot.theme === 'emerald' ? '#34d399' : slot.theme === 'cyan' ? '#38bdf8' : '#fbbf24';
+    ctx.fillStyle = ledCol;
+    ctx.shadowColor = ledCol;
+    ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.roundRect(barX + 8, barY + 3, barW - 16, 5, 3); ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Clip inside Panoramic Glass Tank
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(L.tankX, L.tankY, L.tankW, L.tankH, 16);
+    ctx.clip();
+
+    // Water Tint shifts visibly murky yellow-green when NH3/filterDirt rises!
+    const clarityFrac = w.clarity / 100;
+    const watG = ctx.createLinearGradient(0, L.tankY, 0, L.tankY + L.tankH);
+    if (env.severity >= 2) {
+      watG.addColorStop(0, '#3b7a68');
+      watG.addColorStop(0.55, '#285748');
+      watG.addColorStop(1, '#143028');
+    } else if (clarityFrac < 0.72) {
+      watG.addColorStop(0, '#2e8886');
+      watG.addColorStop(0.55, '#1d5e5f');
+      watG.addColorStop(1, '#0e363a');
+    } else {
+      watG.addColorStop(0, '#2596ad');
+      watG.addColorStop(0.55, '#156073');
+      watG.addColorStop(1, '#0b3542');
+    }
+    ctx.fillStyle = watG;
+    ctx.fillRect(L.tankX, L.tankY, L.tankW, L.tankH);
+
+    // Volumetric God-Rays
+    for (let i = 0; i < 6; i++) {
+      const rx = L.tankX + L.tankW * (0.12 + i * 0.15) + Math.sin(t * 0.45 + i) * 14;
+      const rayG = ctx.createLinearGradient(rx, L.waterTopY, rx - 35, L.sandTopY);
+      rayG.addColorStop(0, 'rgba(224, 248, 255, 0.12)');
+      rayG.addColorStop(1, 'rgba(224, 248, 255, 0)');
+      ctx.fillStyle = rayG;
+      ctx.beginPath();
+      ctx.moveTo(rx - 30, L.waterTopY);
+      ctx.lineTo(rx + 40, L.waterTopY);
+      ctx.lineTo(rx - 12, L.sandTopY);
+      ctx.lineTo(rx - 92, L.sandTopY);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Background Vallisneria Grasses
+    for (let i = 0; i < 18; i++) {
+      const gx = L.tankX + 26 + ((i * 103) % Math.max(120, L.tankW - 52));
+      const gh = L.tankH * (0.44 + (i % 4) * 0.11);
+      const sway = Math.sin(t * 1.5 + i * 0.9) * 11;
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(34, 197, 94, 0.40)' : 'rgba(16, 185, 129, 0.30)';
+      ctx.lineWidth = 4.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(gx, L.sandTopY + 4);
+      ctx.quadraticCurveTo(gx + sway * 0.5, L.sandTopY - gh * 0.55, gx + sway, L.sandTopY - gh);
+      ctx.stroke();
+    }
+
+    // Red-Orange-Green Rotala Stem Plants
+    for (let r = 0; r < 2; r++) {
+      const baseRx = L.tankX + L.tankW * (0.46 + r * 0.16);
+      for (let s = -1; s <= 1; s++) {
+        const sx = baseRx + s * 15;
+        const sh = 110 + (s + 1) * 20;
+        const sway = Math.sin(t * 1.7 + r + s) * 6;
+        ctx.strokeStyle = '#15803d';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(sx, L.sandTopY + 2);
+        ctx.quadraticCurveTo(sx + sway * 0.5, L.sandTopY - sh * 0.5, sx + sway, L.sandTopY - sh);
+        ctx.stroke();
+
+        for (let lv = 14; lv < sh; lv += 12) {
+          const frac = lv / sh;
+          const lx = sx + sway * frac;
+          const ly = L.sandTopY - lv;
+          ctx.fillStyle = frac > 0.68 ? '#ef4444' : frac > 0.38 ? '#f97316' : '#22c55e';
+          ctx.beginPath();
+          ctx.ellipse(lx - 6, ly, 5.5, 2.5, -0.35, 0, Math.PI * 2);
+          ctx.ellipse(lx + 6, ly, 5.5, 2.5, 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // Driftwood Branch & Anubias
+    const woodX = L.tankX + L.tankW * 0.31;
+    ctx.strokeStyle = '#3b2416';
+    ctx.lineWidth = 11;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(woodX - 28, L.sandTopY + 4);
+    ctx.quadraticCurveTo(woodX + 14, L.sandTopY - 46, woodX + 68, L.sandTopY - 76);
+    ctx.moveTo(woodX + 12, L.sandTopY - 32);
+    ctx.lineTo(woodX + 42, L.sandTopY - 68);
+    ctx.stroke();
+    [[woodX + 18, L.sandTopY - 42], [woodX + 42, L.sandTopY - 58], [woodX + 62, L.sandTopY - 73]].forEach(([ax, ay]) => {
+      ctx.fillStyle = '#16a34a';
+      ctx.beginPath(); ctx.ellipse(ax, ay, 9, 5, -0.4, 0, Math.PI * 2); ctx.fill();
+    });
+
+    // Golden Sand Bed & Mossy Rocks
+    const sandG = ctx.createLinearGradient(0, L.sandTopY - 6, 0, L.tankY + L.tankH);
+    sandG.addColorStop(0, '#c89d66');
+    sandG.addColorStop(1, '#8c6538');
+    ctx.fillStyle = sandG;
+    ctx.beginPath();
+    ctx.moveTo(L.tankX, L.sandTopY);
+    for (let x = L.tankX; x <= L.tankX + L.tankW; x += 24) {
+      ctx.lineTo(x, L.sandTopY + Math.sin(x * 0.022) * 3.8);
+    }
+    ctx.lineTo(L.tankX + L.tankW, L.tankY + L.tankH);
+    ctx.lineTo(L.tankX, L.tankY + L.tankH);
+    ctx.closePath();
+    ctx.fill();
+
+    [[L.tankX + L.tankW * 0.14, L.sandTopY + 5, 52, 24], [L.tankX + L.tankW * 0.84, L.sandTopY + 5, 48, 22]].forEach(([rx, ry, rw, rh]) => {
+      ctx.fillStyle = '#475569';
+      ctx.beginPath(); ctx.ellipse(rx, ry, rw, rh, 0, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = 'rgba(34, 197, 94, 0.36)';
+      ctx.beginPath(); ctx.ellipse(rx - 6, ry - rh + 5, rw * 0.42, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+    });
+
+    // Floating Frogbit with Trailing Roots
+    const padCount = 11;
+    for (let i = 0; i < padCount; i++) {
+      const px = L.tankX + 36 + (i / (padCount - 1)) * (L.tankW - 72) + Math.sin(t * 1.1 + i) * 5;
+      const py = L.waterTopY + Math.sin(t * 2 + i) * 1.5;
+      ctx.strokeStyle = 'rgba(187, 247, 208, 0.30)';
+      ctx.lineWidth = 1;
+      for (let r = -1; r <= 1; r++) {
+        ctx.beginPath();
+        ctx.moveTo(px + r * 4, py + 2);
+        ctx.lineTo(px + r * 5 + Math.sin(t * 1.5 + i + r) * 3, py + 26 + (i % 2) * 8);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath(); ctx.ellipse(px, py, 14, 4.4, 0, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Neon Tetra School
+    tank.neons.forEach(n => {
+      const nx = L.tankX + n.nx * L.tankW;
+      const ny = L.waterTopY + n.ny * (L.sandTopY - L.waterTopY);
+      ctx.save();
+      ctx.translate(nx, ny);
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.ellipse(0, 0, 7.5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f43f5e';
+      ctx.fillRect(-5, 0, 6, 1.5);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(-11, -3 + Math.sin(n.phase) * 1.5); ctx.lineTo(-11, 3 + Math.sin(n.phase) * 1.5); ctx.fill();
+      ctx.restore();
+    });
+
+    // Shrimps & Snails
+    tank.shrimps.forEach(s => {
+      const sx = L.tankX + s.nx * L.tankW;
+      const sy = L.sandTopY - 3;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(s.dir, 1);
+      ctx.fillStyle = '#fb7185';
+      ctx.beginPath(); ctx.ellipse(0, 0, 9.5, 3.4, -0.1, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(254, 205, 211, 0.72)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath(); ctx.moveTo(8, -1); ctx.quadraticCurveTo(16, -6, 22, -4); ctx.stroke();
+      ctx.restore();
+    });
+    tank.snails.forEach(sn => {
+      const sx = L.tankX + sn.nx * L.tankW;
+      const sy = L.sandTopY - 2;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(sn.dir, 1);
+      ctx.fillStyle = '#eab308';
+      ctx.beginPath(); ctx.arc(0, -3, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#713f12';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(0, -3, 3, 0, Math.PI * 1.5); ctx.stroke();
+      ctx.restore();
+    });
+
+    // Sinking Food Pellets & Gill Crumbs
+    tank.foodPellets.forEach(p => {
+      const px = L.tankX + p.nx * L.tankW;
+      const py = L.waterTopY + p.ny * (L.sandTopY - L.waterTopY);
+      ctx.fillStyle = p.type.color;
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      if (p.type.id === 'veggie') ctx.ellipse(px, py, p.r + 1.5, p.r * 0.65, p.wobble * 0.3, 0, Math.PI * 2);
+      else ctx.arc(px, py, p.r, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    });
+    tank.gillCrumbs.forEach(gc => {
+      ctx.fillStyle = `rgba(253, 230, 138, ${Math.max(0, gc.alpha)})`;
+      ctx.beginPath();
+      ctx.arc(L.tankX + gc.nx * L.tankW, L.waterTopY + gc.ny * (L.sandTopY - L.waterTopY), 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Detailed Anatomical Ornamental Fishes
+    tank.fishes.forEach(f => {
+      const fx = L.tankX + f.nx * L.tankW;
+      const fy = L.waterTopY + f.ny * (L.sandTopY - L.waterTopY);
+      drawDetailedOrnamentalFish(ctx, fx, fy, f, tank, t, f.id === state.selectedFishId);
+    });
+
+    // Rising Bubbles & Surface Wave
+    ctx.strokeStyle = 'rgba(224, 248, 255, 0.68)';
+    ctx.fillStyle = 'rgba(224, 248, 255, 0.18)';
+    ctx.lineWidth = 1.1;
+    tank.bubbles.forEach(b => {
+      const bx = L.tankX + b.nx * L.tankW;
+      const by = L.waterTopY + b.ny * (L.sandTopY - L.waterTopY);
+      ctx.beginPath(); ctx.arc(bx, by, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    });
+
+    ctx.strokeStyle = 'rgba(224, 252, 255, 0.72)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = L.tankX; x <= L.tankX + L.tankW; x += 14) {
+      const wy = L.waterTopY + Math.sin(x * 0.03 + t * 2.8) * 1.8;
+      if (x === L.tankX) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+    }
+    ctx.stroke();
+
+    tank.ripples.forEach(rp => {
+      ctx.strokeStyle = `rgba(224, 252, 255, ${Math.max(0, rp.alpha)})`;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.ellipse(rp.x, L.waterTopY, rp.r, rp.r * 0.25, 0, 0, Math.PI * 2); ctx.stroke();
+    });
+
+    // In-Tank Realistic Water Parameters Panel (Top-Left inside glass — replaces filter drawing!)
+    const panelH = env.issues.length > 0 ? 86 : 68;
+    ctx.fillStyle = 'rgba(7, 25, 32, 0.64)';
+    ctx.beginPath(); ctx.roundRect(L.tankX + 14, L.tankY + 34, 265, panelH, 10); ctx.fill();
+    ctx.font = '700 11.5px Inter, sans-serif';
+
+    ctx.fillStyle = (w.temp < 21 || w.temp > 30) ? '#fb7185' : '#e0f2fe';
+    ctx.fillText(`Nhiệt độ ${w.temp.toFixed(1)}°C`, L.tankX + 24, L.tankY + 52);
+
+    ctx.fillStyle = (w.ph < 6.4 || w.ph > 7.9) ? '#fb7185' : '#6ee7b7';
+    ctx.fillText(`pH ${w.ph.toFixed(2)}`, L.tankX + 132, L.tankY + 52);
+
+    ctx.fillStyle = w.filterDirt > 65 ? '#fb7185' : '#94a3b8';
+    ctx.fillText(`Bẩn lọc ${Math.round(w.filterDirt)}%`, L.tankX + 200, L.tankY + 52);
+
+    ctx.fillStyle = w.nh3 > 0.055 ? '#fb7185' : w.nh3 > 0.032 ? '#fcd34d' : '#6ee7b7';
+    ctx.fillText(`NH3 ${w.nh3.toFixed(3)}`, L.tankX + 24, L.tankY + 71);
+
+    ctx.fillStyle = w.no2 > 0.10 ? '#fb7185' : '#fcd34d';
+    ctx.fillText(`NO2 ${w.no2.toFixed(2)}`, L.tankX + 114, L.tankY + 71);
+
+    ctx.fillStyle = w.o2 < 5.8 ? '#fb7185' : '#67e8f9';
+    ctx.fillText(`O2 ${w.o2.toFixed(1)} mg/L`, L.tankX + 188, L.tankY + 71);
+
+    ctx.fillStyle = env.severity === 0 ? '#6ee7b7' : '#fda4af';
+    ctx.font = '700 10.5px Inter, sans-serif';
+    ctx.fillText(env.severity === 0 ? `✓ ${slot.name} — Sinh thái ổn định` : `⚠ ${env.issues[0]}`, L.tankX + 24, L.tankY + 90);
+    if (env.issues.length > 1) {
+      ctx.fillText(`⚠ ${env.issues[1]}`, L.tankX + 24, L.tankY + 106);
+    }
+
+    // Glass Reflection Sheen
+    const sheenG = ctx.createLinearGradient(L.tankX, L.tankY, L.tankX + L.tankW * 0.45, L.tankY + L.tankH);
+    sheenG.addColorStop(0, 'rgba(255, 255, 255, 0.10)');
+    sheenG.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = sheenG;
+    ctx.fillRect(L.tankX, L.tankY, L.tankW * 0.45, L.tankH);
+
+    ctx.restore();
+
+    // Glowing Cyan Glass Frame Border
+    ctx.strokeStyle = env.severity >= 2 ? '#fb7185' : '#67e8f9';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(L.tankX, L.tankY, L.tankW, L.tankH, 16);
+    ctx.stroke();
+  }
+
+  function drawDetailedOrnamentalFish(g, x, y, fish, tank, t, isSelected) {
+    const sp = getSpecies(fish.speciesId);
+    const stInfo = getFishStatusInfo(fish, tank);
+    const scale = 0.65 + (fish.cm / sp.maxCm) * 0.65;
+    const tailWag = Math.sin(fish.tailPhase) * (stInfo.code === 'CRITICAL' ? 0.10 : 0.25);
+    const pecFlutter = Math.sin(fish.pectoralPhase) * 0.22;
+    const gillFlex = Math.sin(fish.gillPhase) * 1.4;
+    const colorSat = 0.45 + 0.55 * (fish.colorPct / 100) * (fish.health / 100);
+
+    g.save();
+    g.translate(x, y);
+    if (isSelected) {
+      g.strokeStyle = 'rgba(52, 211, 153, 0.85)';
+      g.lineWidth = 1.6;
+      g.setLineDash([4, 3]);
+      g.beginPath(); g.ellipse(0, 0, 44 * scale, 27 * scale, 0, 0, Math.PI * 2); g.stroke();
+      g.setLineDash([]);
+    }
+    g.scale(fish.facing * scale, scale);
+    g.rotate(fish.bodyAngle);
+    g.globalAlpha = Math.max(0.75, colorSat);
+
+    if (sp.shape === 'ranchu' || sp.shape === 'oranda' || sp.shape === 'ryukin') {
+      // Flowing Veil Tail Fin with Fin Rays
+      g.save();
+      g.translate(-22, 2);
+      g.rotate(tailWag);
+      g.fillStyle = sp.finCol;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.quadraticCurveTo(-20, -20, -34, -14);
+      g.quadraticCurveTo(-26, -2, -32, 4);
+      g.quadraticCurveTo(-26, 10, -34, 18);
+      g.quadraticCurveTo(-18, 22, 0, 6);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.35)';
+      g.lineWidth = 0.8;
+      g.beginPath();
+      g.moveTo(-2, 1); g.lineTo(-30, -10);
+      g.moveTo(-2, 3); g.lineTo(-29, 4);
+      g.moveTo(-2, 5); g.lineTo(-30, 14);
+      g.stroke();
+      g.restore();
+
+      if (sp.shape !== 'ranchu') {
+        g.fillStyle = sp.finCol;
+        g.beginPath();
+        g.moveTo(-8, -14);
+        g.quadraticCurveTo(2, -30, 12, -13);
+        g.closePath();
+        g.fill();
+      }
+
+      const bodyG = g.createRadialGradient(4, -4, 4, 0, 0, 26);
+      bodyG.addColorStop(0, '#ffffff');
+      bodyG.addColorStop(0.55, sp.bodyCol);
+      bodyG.addColorStop(1, '#cbd5e1');
+      g.fillStyle = bodyG;
+      g.beginPath();
+      g.ellipse(0, 0, 24, sp.shape === 'ryukin' ? 18 : 15.5, 0, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = sp.patchCol;
+      g.beginPath();
+      g.ellipse(-3, -4, 11, 7, -0.2, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = 'rgba(255, 255, 255, 0.42)';
+      g.beginPath(); g.ellipse(2, 6, 12, 5.5, 0, 0, Math.PI * 2); g.fill();
+
+      // Breathing Gill Plate
+      g.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+      g.lineWidth = 1.2;
+      g.beginPath(); g.arc(11 - gillFlex * 0.4, 1, 7, -0.8, 0.8); g.stroke();
+
+      if (sp.shape === 'ranchu' || sp.shape === 'oranda') {
+        g.fillStyle = sp.wenCol;
+        [[16, -7, 6.5], [21, -3, 5.5], [14, -10, 5.0]].forEach(([wx, wy, wr]) => {
+          g.beginPath(); g.arc(wx, wy, wr, 0, Math.PI * 2); g.fill();
+        });
+      }
+
+      const jawOpen = fish.mouthOpen * 5.5;
+      g.fillStyle = '#9f1239';
+      g.beginPath();
+      g.ellipse(23, 2 + jawOpen * 0.3, 3.2, 1.2 + jawOpen * 0.55, 0, 0, Math.PI * 2);
+      g.fill();
+
+      // Fluttering Pectoral Fin
+      g.save();
+      g.translate(7, 6);
+      g.rotate(pecFlutter);
+      g.fillStyle = sp.finCol;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.quadraticCurveTo(-5, 11, -13, 9);
+      g.quadraticCurveTo(-7, 2, 0, 0);
+      g.fill();
+      g.restore();
+
+      g.fillStyle = '#0f172a';
+      g.beginPath(); g.arc(17, -1, 3.2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#fff';
+      g.beginPath(); g.arc(18, -2, 1.2, 0, Math.PI * 2); g.fill();
+    } else if (sp.shape === 'koi' || sp.shape === 'arowana') {
+      const len = sp.shape === 'arowana' ? 42 : 34;
+      const h = sp.shape === 'arowana' ? 10 : 11.5;
+
+      g.save();
+      g.translate(-len + 4, 0);
+      g.rotate(tailWag * 1.15);
+      g.fillStyle = sp.finCol;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(-18, -12);
+      g.lineTo(-13, 0);
+      g.lineTo(-18, 12);
+      g.closePath();
+      g.fill();
+      g.restore();
+
+      g.fillStyle = sp.bodyCol;
+      g.beginPath();
+      g.ellipse(0, 0, len, h, 0, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = sp.patchCol;
+      g.beginPath();
+      g.ellipse(-6, -3, len * 0.36, h * 0.65, 0.1, 0, Math.PI * 2);
+      g.ellipse(14, -4, len * 0.22, h * 0.55, -0.15, 0, Math.PI * 2);
+      g.fill();
+
+      g.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      g.lineWidth = 0.9;
+      for (let sx = -12; sx <= 10; sx += 7) {
+        g.beginPath(); g.arc(sx, 1, 4, -0.7, 0.7); g.stroke();
+      }
+
+      g.strokeStyle = '#e2e8f0';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(len - 2, 2); g.quadraticCurveTo(len + 6, 6, len + 4, 10);
+      g.stroke();
+
+      if (fish.mouthOpen > 0.05) {
+        g.fillStyle = '#881337';
+        g.beginPath();
+        g.moveTo(len - 4, 0);
+        g.lineTo(len + 3, -2 - fish.mouthOpen * 3);
+        g.lineTo(len + 2, 3 + fish.mouthOpen * 4.5);
+        g.closePath();
+        g.fill();
+      }
+
+      g.save();
+      g.translate(10, 5);
+      g.rotate(pecFlutter);
+      g.fillStyle = sp.finCol;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(-12, 11); g.lineTo(-7, 0); g.fill();
+      g.restore();
+
+      g.fillStyle = '#0f172a';
+      g.beginPath(); g.arc(len - 9, -2.5, 2.8, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#fff';
+      g.beginPath(); g.arc(len - 8.2, -3.2, 1.0, 0, Math.PI * 2); g.fill();
+    } else if (sp.shape === 'discus') {
+      g.fillStyle = sp.finCol;
+      g.beginPath(); g.arc(-2, 0, 21, 0, Math.PI * 2); g.fill();
+      g.fillStyle = sp.bodyCol;
+      g.beginPath(); g.arc(0, 0, 18, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+      g.lineWidth = 1.5;
+      for (let sy = -10; sy <= 10; sy += 5) {
+        g.beginPath(); g.moveTo(-12, sy); g.quadraticCurveTo(0, sy + 2, 12, sy); g.stroke();
+      }
+      g.fillStyle = '#ef4444';
+      g.beginPath(); g.arc(11, -3, 2.6, 0, Math.PI * 2); g.fill();
+    } else {
+      g.fillStyle = sp.finCol;
+      g.beginPath(); g.moveTo(-8, 0); g.lineTo(-20, -8 + tailWag * 8); g.lineTo(-20, 8 + tailWag * 8); g.fill();
+      g.fillStyle = sp.bodyCol;
+      g.beginPath(); g.ellipse(0, 0, 10, 4.2, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = sp.patchCol;
+      g.beginPath(); g.arc(7, -1, 3.2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#0f172a';
+      g.beginPath(); g.arc(7, -1, 1.4, 0, Math.PI * 2); g.fill();
+    }
+
+    g.restore();
+
+    // Subtle status badge above fish if sick / refusing food / gasping
+    if (stInfo.code !== 'HEALTHY') {
+      g.save();
+      g.font = '800 10px Inter, sans-serif';
+      g.textAlign = 'center';
+      g.fillStyle = stInfo.code === 'CRITICAL' ? '#fda4af' : '#fcd34d';
+      const icon = fish.behavior === 'GASP_SURFACE' ? '🫧 Ngáp O2!' : fish.behavior === 'INSPECT_REFUSE' ? '🚫 Bỏ mồi!' : '⚠ Stress';
+      g.fillText(icon, x, y - 24 * scale);
+      g.restore();
+    }
+  }
+
+  /* ==================== 8. INTERACTIONS: CLICK WATER TO FEED, CLICK FISH TO INSPECT ==================== */
+  function handleCanvasTap(clientX, clientY) {
+    const L = getLayout();
+    const tank = getActiveTank();
+    if (clientX >= L.tankX && clientX <= L.tankX + L.tankW && clientY >= L.tankY && clientY <= L.tankY + L.tankH) {
+      let hitFish = null;
+      let bestD = 44;
+      tank.fishes.forEach(f => {
+        const fx = L.tankX + f.nx * L.tankW;
+        const fy = L.waterTopY + f.ny * (L.sandTopY - L.waterTopY);
+        const d = Math.hypot(clientX - fx, clientY - fy);
+        if (d < bestD) { bestD = d; hitFish = f; }
+      });
+
+      if (hitFish) {
+        state.selectedFishId = hitFish.id;
+        updateInspector();
+        const sp = getSpecies(hitFish.speciesId);
+        speak(sp.en, 'en-US');
+        return;
+      }
+
+      const normX = (clientX - L.tankX) / L.tankW;
+      dropFoodCluster(normX);
+    }
+  }
+
+  canvas.addEventListener('mousedown', e => { if (e.button === 0) handleCanvasTap(e.clientX, e.clientY); });
+  canvas.addEventListener('touchstart', e => {
+    if (e.touches[0]) { e.preventDefault(); handleCanvasTap(e.touches[0].clientX, e.touches[0].clientY); }
+  }, { passive: false });
+
+  function updateInspector() {
+    const box = document.getElementById('fishInspector');
+    const tank = getActiveTank();
+    const fish = tank.fishes.find(f => f.id === state.selectedFishId);
+    if (!fish) { box.style.display = 'none'; return; }
+    box.style.display = 'flex';
+    const sp = getSpecies(fish.speciesId);
+    const gr = computeGrade(fish);
+    const stInfo = getFishStatusInfo(fish, tank);
+    const sellPrice = getFishSellPrice(fish);
+
+    document.getElementById('inspName').textContent = sp.name;
+    document.getElementById('inspBilingual').textContent = `${sp.en} · ${sp.jp}`;
+    const gEl = document.getElementById('inspGrade');
+    gEl.textContent = gr.label;
+    gEl.className = `tag ${gr.tagClass}`;
+
+    const mEl = document.getElementById('inspMoodTag');
+    mEl.textContent = stInfo.label;
+    mEl.className = `tag ${stInfo.tagClass}`;
+
+    document.getElementById('inspSizeTxt').textContent = `${fish.cm.toFixed(1)}/${sp.maxCm}cm · ${fish.ageDays} ngày`;
+    document.getElementById('inspHungerTxt').textContent = `${Math.round(fish.hunger)}%`;
+    document.getElementById('inspHungerBar').style.width = `${fish.hunger}%`;
+    document.getElementById('inspHealthTxt').textContent = `${Math.round(fish.health)}%`;
+    document.getElementById('inspHealthBar').style.width = `${fish.health}%`;
+    document.getElementById('inspColorTxt').textContent = `${Math.round(fish.colorPct)}%`;
+    document.getElementById('inspColorBar').style.width = `${fish.colorPct}%`;
+    document.getElementById('inspConditionNote').textContent = stInfo.note;
+    document.getElementById('btnSellSelected').textContent = `💰 Bán (+${sellPrice}k)`;
+  }
+
+  window.closeInspector = function() {
+    state.selectedFishId = null;
+    document.getElementById('fishInspector').style.display = 'none';
+  };
+
+  window.speakSelected = function(lang) {
+    const fish = getActiveTank().fishes.find(f => f.id === state.selectedFishId);
+    if (!fish) return;
+    const sp = getSpecies(fish.speciesId);
+    if (lang === 'en') speak(sp.en, 'en-US');
+    else speak(sp.jpSpeak, 'ja-JP');
+  };
+
+  window.treatSelectedFish = function() {
+    const fish = getActiveTank().fishes.find(f => f.id === state.selectedFishId);
+    if (!fish) return;
+    if (state.money < 15) { showBanner('💰 Không đủ tiền dưỡng thuốc (-15k)!'); return; }
+    state.money -= 15;
+    SFX.water();
+    fish.health = Math.min(100, fish.health + 38);
+    fish.stress = Math.max(0, fish.stress - 45);
+    fish.refuseTimer = 0;
+    updateInspector();
+    syncHud();
+    showBanner(`💊 Đã dưỡng muối & Vitamin hồi sức cho ${getSpecies(fish.speciesId).name}!`, 2300);
+  };
+
+  window.sellSelectedFish = function() {
+    const tank = getActiveTank();
+    const idx = tank.fishes.findIndex(f => f.id === state.selectedFishId);
+    if (idx === -1) return;
+    const fish = tank.fishes[idx];
+    const price = getFishSellPrice(fish);
+    const sp = getSpecies(fish.speciesId);
+    tank.fishes.splice(idx, 1);
+    state.money += price;
+    SFX.coin();
+    closeInspector();
+    syncHud();
+    showBanner(`💰 Đã bán ${sp.name} thu về +${price}k!`, 2400);
+  };
+
+  /* ==================== 9. WATER CARE & MULTI-TANK SWITCHING ==================== */
+  window.switchTank = function(idx) {
+    const tk = state.tanks[idx];
+    if (!tk) return;
+    if (!tk.unlocked) {
+      openModal('modalExpand');
+      return;
+    }
+    state.activeTankIdx = idx;
+    closeInspector();
+    syncHud();
+    showBanner(`🐠 Đã chuyển sang ${getTankSlot(idx).name}`, 1600);
+  };
+
+  window.cleanTankFilter = function() {
+    SFX.water();
+    const w = getActiveTank().water;
+    w.filterDirt = 0;
+    w.clarity = Math.min(100, w.clarity + 20);
+    saveAquariumLocal();
+    showBanner('🧽 Đã rửa sạch vật liệu lọc — Độ bẩn lọc về 0%, nước trong hơn!', 2200);
+  };
+
+  window.doseBacteria = function() {
+    if (state.money < 12) { showBanner('💰 Không đủ tiền mua vi sinh (-12k)!'); return; }
+    state.money -= 12;
+    SFX.water();
+    const w = getActiveTank().water;
+    w.bioHealth = 100;
+    w.nh3 = Math.max(0.005, w.nh3 * 0.42);
+    w.no2 = Math.max(0.005, w.no2 * 0.45);
+    syncHud();
+    showBanner('🦠 Đã châm Vi Sinh — Độc tố NH3 & NO2 giảm mạnh!', 2300);
+  };
+
+  window.adjustTankPh = function() {
+    if (state.money < 10) { showBanner('💰 Không đủ tiền mua đệm pH (-10k)!'); return; }
+    state.money -= 10;
+    SFX.water();
+    const slot = getTankSlot(state.activeTankIdx);
+    getActiveTank().water.ph = slot.idealPh;
+    syncHud();
+    showBanner(`⚖ Đã ổn định pH về mức chuẩn ${slot.idealPh.toFixed(2)}!`, 2100);
+  };
+
+  window.adjustHeaterChiller = function() {
+    if (state.money < 8) { showBanner('💰 Không đủ tiền chỉnh nhiệt (-8k)!'); return; }
+    state.money -= 8;
+    SFX.water();
+    const slot = getTankSlot(state.activeTankIdx);
+    getActiveTank().water.temp = slot.idealTemp;
+    syncHud();
+    showBanner(`🌡 Đã ổn định nhiệt độ bể về ${slot.idealTemp.toFixed(1)}°C!`, 2100);
+  };
+
+  window.waterChangeTank = function() {
+    if (state.money < 15) { showBanner('💰 Không đủ tiền thay nước (-15k)!'); return; }
+    state.money -= 15;
+    SFX.water();
+    const w = getActiveTank().water;
+    w.nh3 = Math.max(0.005, w.nh3 * 0.58);
+    w.no2 = Math.max(0.005, w.no2 * 0.58);
+    w.clarity = 100;
+    w.o2 = 8.5;
+    syncHud();
+    showBanner('💧 Đã thay 30% nước sạch — Oxy & độ trong phục hồi tối đa!', 2200);
+  };
+
+  window.advanceTimeStep = function() {
+    state.hour += 6;
+    if (state.hour >= 24) {
+      state.hour -= 24;
+      state.day++;
+      state.tanks.forEach(tk => tk.fishes.forEach(f => f.ageDays++));
+    }
+    state.tanks.forEach((tk, idx) => {
+      if (!tk.unlocked) return;
+      simulateTankTick(tk, 12, idx === state.activeTankIdx);
+      tk.fishes.forEach(f => {
+        const sp = getSpecies(f.speciesId);
+        const stInfo = getFishStatusInfo(f, tk);
+        if (f.hunger > 45 && stInfo.growthMult > 0.3) {
+          f.cm = Math.min(sp.maxCm, Number((f.cm + sp.dailyGrowthCm * 0.25 * stInfo.growthMult).toFixed(2)));
+          f.colorPct = Math.min(100, Number((f.colorPct + 1.2 * stInfo.growthMult).toFixed(1)));
+        }
+        f.hunger = Math.max(12, f.hunger - 16);
+      });
+    });
+    if (state.selectedFishId) updateInspector();
+    syncHud();
+    showBanner('⏩ Đã trôi qua 6 giờ — Hãy kiểm tra NH3/NO2 & độ no của cá ở các bể!', 2300);
+  };
+
+  /* ==================== 10. MODALS: SHOP, JP ORDERS, MULTI-TANK EXPANSION, SRS ==================== */
+  window.openModal = function(id) {
+    closeModals();
+    document.getElementById(id).classList.add('open');
+    if (id === 'modalBreed') renderShopModal();
+    if (id === 'modalOrders') renderOrdersModal();
+    if (id === 'modalExpand') renderExpandModal();
+    if (id === 'modalSrs') renderSrsModal();
+  };
+
+  window.closeModals = function() {
+    document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open'));
+  };
+
+  function renderShopModal() {
+    const slot = getTankSlot(state.activeTankIdx);
+    const fishHtml = FISH_SPECIES.map(sp => `
+      <div class="card row-between">
+        <div>
+          <div style="font-size:12.5px;font-weight:700">${sp.name} <span class="c-dim" style="font-size:10.5px">(${sp.en})</span></div>
+          <div class="c-amber" style="font-size:10.5px">${sp.jp} · Size giống ${sp.startCm}cm → Max ${sp.maxCm}cm</div>
+          <div class="c-cyan" style="font-size:10px">Ưa ${sp.idealTemp[0]}–${sp.idealTemp[1]}°C · pH ${sp.idealPh[0]}–${sp.idealPh[1]} · Tốc độ lớn ~${sp.dailyGrowthCm}cm/ngày</div>
+          <div class="c-dim" style="font-size:10.5px;margin-top:2px">${sp.desc}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">
+          <button class="btn btn-emerald" onclick="buyFish('${sp.id}', ${sp.buyPrice})">💰 ${sp.buyPrice}k</button>
+          <button class="btn" style="padding:3px 6px;font-size:10px" onclick="speak('${sp.jpSpeak}','ja-JP')">🔊 JP</button>
+        </div>
+      </div>
+    `).join('');
+
+    const supplyHtml = `
+      <div class="card" style="grid-column:1 / -1">
+        <b class="c-cyan" style="font-size:13px">🍽 Thức Ăn Chuyên Dụng (Thả vào ${slot.name})</b>
+        <div class="grid-2" style="margin-top:8px">
+          <div class="row-between">
+            <span style="font-size:11.5px">🟤 <b>Cám Đạm 42%</b> (+20 hạt · tăng trưởng tốt, dễ sinh NH3 nếu thừa)</span>
+            <button class="btn btn-amber" onclick="buySupply('pellet', 18)">💰 18k</button>
+          </div>
+          <div class="row-between">
+            <span style="font-size:11.5px">🥬 <b>Rau Cải Vườn</b> (+15 phần · sạch nước, ít độc tố)</span>
+            <button class="btn btn-amber" onclick="buySupply('veggie', 12)">💰 12k</button>
+          </div>
+          <div class="row-between">
+            <span style="font-size:11.5px">✨ <b>Tảo Xoắn Spirulina</b> (+15 phần · lên màu rực rỡ)</span>
+            <button class="btn btn-amber" onclick="buySupply('spirulina', 25)">💰 25k</button>
+          </div>
+          <div class="row-between">
+            <span style="font-size:11.5px">🌱 <b>Lấy rau từ Kho Vườn</b> (Bắp Cải/Cà Rốt: <b class="c-emerald mono">${getGardenVeggieCount()}</b> → +8 phần)</span>
+            <button class="btn btn-emerald" ${getGardenVeggieCount() <= 0 ? 'disabled' : ''} onclick="pullVeggieFromGarden()">🌱 Lấy miễn phí</button>
+          </div>
+        </div>
+      </div>`;
+
+    document.getElementById('shopFishGrid').innerHTML = fishHtml + supplyHtml;
+  }
+
+  window.buyFish = function(speciesId, price) {
+    const tank = getActiveTank();
+    const slot = getTankSlot(tank.slotIdx);
+    if (tank.fishes.length >= slot.maxFish) {
+      showBanner(`🏠 ${slot.name} đã đạt tối đa ${slot.maxFish} cá! Hãy mở thêm bể mới hoặc chuyển sang bể khác.`, 2800);
+      return;
+    }
+    if (state.money < price) { showBanner('💰 Không đủ tiền mua cá giống!'); return; }
+    state.money -= price;
+    tank.fishes.push(createFishInstance(speciesId));
+    SFX.coin();
+    syncHud();
+    showBanner(`🐟 Đã thả ${getSpecies(speciesId).name} giống (${getSpecies(speciesId).startCm}cm) vào ${slot.name}!`, 2600);
+  };
+
+  window.buySupply = function(kind, price) {
+    if (state.money < price) { showBanner('💰 Không đủ tiền!'); return; }
+    state.money -= price;
+    if (kind === 'pellet') state.foods.pellet += 20;
+    else if (kind === 'veggie') state.foods.veggie += 15;
+    else if (kind === 'spirulina') state.foods.spirulina += 15;
+    SFX.coin();
+    syncHud();
+    showBanner('✅ Mua thức ăn thành công!', 1800);
+  };
+
+  function findMatchingFishAcrossTanks(ord) {
+    for (let tIdx = 0; tIdx < state.tanks.length; tIdx++) {
+      const tk = state.tanks[tIdx];
+      if (!tk.unlocked) continue;
+      const fIdx = tk.fishes.findIndex(f => f.speciesId === ord.reqSpecies && computeGrade(f).rank >= ord.minGradeRank && f.health >= 65);
+      if (fIdx !== -1) return { tankIdx: tIdx, fishIdx: fIdx, fish: tk.fishes[fIdx] };
+    }
+    return null;
+  }
+
+  function renderOrdersModal() {
+    const list = document.getElementById('ordersList');
+    list.innerHTML = state.orders.map((ord, idx) => {
+      const match = findMatchingFishAcrossTanks(ord);
+      const baseVal = match ? getFishSellPrice(match.fish) : 0;
+      const bonus = state.arLens ? Math.round(ord.rewardBonus * 0.7) : ord.rewardBonus;
+      return `
+        <div class="card">
+          <div class="row-between" style="margin-bottom:4px">
+            <b class="c-cyan" style="font-size:12.5px">👤 ${ord.customer}</b>
+            <div style="display:flex;gap:5px;align-items:center">
+              <button class="btn" style="padding:3px 7px;font-size:10.5px" onclick="speak('${ord.jpPlain}','ja-JP')">🔊 Nghe JP</button>
+              <span class="tag tag-amber">Thưởng +${bonus}k ${!state.arLens ? '(Mastery +30%)' : ''}</span>
+            </div>
+          </div>
+          <div class="jp-text">${ord.jpHtml}</div>
+          ${state.arLens ? `<div class="c-emerald" style="font-size:11.5px;margin-top:4px">👓 Dịch AR: ${ord.viTrans}</div>` : `<div class="c-dim" style="font-size:10.5px;margin-top:3px">🔒 Đang tắt Kính AR để nhận tối đa Mastery Bonus (+30%).</div>`}
+          <div class="row-between" style="margin-top:8px">
+            <span style="font-size:11px" class="${match ? 'c-emerald' : 'c-coral'}">
+              ${match ? `✓ Có cá khỏe đạt chuẩn tại Bể #${match.tankIdx + 1} (${getSpecies(match.fish.speciesId).name} · ${computeGrade(match.fish).label})` : '✗ Chưa có cá khỏe đạt đúng loài & hạng yêu cầu'}
+            </span>
+            <button class="btn btn-emerald" ${match ? '' : 'disabled'} onclick="fulfillOrder(${idx})">
+              🤝 Giao cá (+${baseVal + bonus}k)
+            </button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  window.fulfillOrder = function(ordIdx) {
+    const ord = state.orders[ordIdx];
+    const match = findMatchingFishAcrossTanks(ord);
+    if (!match) return;
+    const totalPay = getFishSellPrice(match.fish) + (state.arLens ? Math.round(ord.rewardBonus * 0.7) : ord.rewardBonus);
+    state.tanks[match.tankIdx].fishes.splice(match.fishIdx, 1);
+    state.money += totalPay;
+    state.orders[ordIdx] = JP_ORDER_TEMPLATES[Math.floor(Math.random() * JP_ORDER_TEMPLATES.length)];
+    SFX.coin();
+    closeInspector();
+    renderOrdersModal();
+    syncHud();
+    showBanner(`🇯🇵 ありがとうございます！(Cảm ơn!) Giao đơn thành công +${totalPay}k!`, 3000);
+  };
+
+  function renderExpandModal() {
+    document.getElementById('expandList').innerHTML = TANK_SLOTS.map(slot => {
+      const tk = state.tanks[slot.index];
+      const active = state.activeTankIdx === slot.index;
+      const env = evaluateTankStress(tk);
+      return `
+        <div class="card" style="border-color:${active ? 'var(--cyan)' : 'rgba(255,255,255,0.09)'}">
+          <div class="row-between">
+            <b class="c-cyan" style="font-size:13.5px">${slot.name}</b>
+            <span class="tag ${tk.unlocked ? (env.severity >= 2 ? 'tag-coral' : 'tag-green') : 'tag-amber'}">
+              ${tk.unlocked ? `${tk.fishes.length}/${slot.maxFish} cá` : 'Chưa mở'}
+            </span>
+          </div>
+          <div class="c-dim" style="font-size:10.5px;margin-top:2px">${slot.en} · ${slot.jp}</div>
+          <p class="c-dim" style="font-size:11.5px;margin:7px 0;line-height:1.45">${slot.desc}</p>
+          <div class="row-between">
+            <span class="mono c-emerald" style="font-size:11px">Chuẩn: ${slot.idealTemp}°C · pH ${slot.idealPh}</span>
+            ${tk.unlocked
+              ? `<button class="btn ${active ? 'btn-active' : ''}" onclick="switchTank(${slot.index});closeModals()">${active ? '✓ Đang xem bể này' : '👁 Vào chăm bể'}</button>`
+              : `<button class="btn btn-emerald" onclick="unlockNewTank(${slot.index}, ${slot.price})">🏠 Mở bể mới (${slot.price}k)</button>`
+            }
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  window.unlockNewTank = function(idx, price) {
+    if (state.money < price) { showBanner('💰 Không đủ tiền mở thêm bể cá mới!'); return; }
+    state.money -= price;
+    state.tanks[idx].unlocked = true;
+    state.activeTankIdx = idx;
+    SFX.coin();
+    pushSharedHub(true);
+    saveAquariumLocal();
+    renderExpandModal();
+    syncHud();
+    showBanner(`🏠 Đã mở thành công ${getTankSlot(idx).name}!`, 2800);
+  };
+
+  function renderSrsModal() {
+    const qItem = VOCAB_BANK[Math.floor(Math.random() * VOCAB_BANK.length)];
+    const distractors = VOCAB_BANK.filter(v => v.id !== qItem.id).sort(() => Math.random() - 0.5).slice(0, 2);
+    const choices = [qItem, ...distractors].sort(() => Math.random() - 0.5);
+
+    document.getElementById('srsQuizBox').innerHTML = `
+      <div class="row-between" style="margin-bottom:6px">
+        <b class="c-cyan" style="font-size:12.5px">🧠 Ôn Tập Nhanh Song Ngữ (${qItem.lang === 'EN' ? 'English Water Tech' : '日本語'}) — Đúng +15k</b>
+        <button class="btn" style="padding:3px 7px;font-size:10.5px" onclick="speak('${qItem.word.split(' ')[0]}','${qItem.lang === 'EN' ? 'en-US' : 'ja-JP'}')">🔊 Nghe từ</button>
+      </div>
+      <div style="font-size:14px;font-weight:800;margin-bottom:6px" class="c-amber">${qItem.word} <span class="c-dim" style="font-size:11px;font-weight:400">${qItem.reading}</span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        ${choices.map(ch => `<button class="btn" onclick="answerSrs('${ch.id === qItem.id}')">${ch.meaning}</button>`).join('')}
+      </div>
+    `;
+
+    document.getElementById('srsVocabGrid').innerHTML = VOCAB_BANK.map(v => `
+      <div class="card row-between">
+        <div>
+          <span class="tag ${v.lang === 'EN' ? 'tag-cyan' : 'tag-amber'}">${v.lang} · ${v.cat}</span>
+          <div style="font-size:13px;font-weight:800;margin-top:3px">${v.word}</div>
+          <div class="c-dim" style="font-size:10.5px">${v.reading}</div>
+          <div style="font-size:11px;margin-top:2px" class="c-emerald">${v.meaning}</div>
+        </div>
+        <button class="btn" onclick="speak('${v.word.split('(')[0].trim()}','${v.lang === 'EN' ? 'en-US' : 'ja-JP'}')">🔊</button>
+      </div>
+    `).join('');
+  }
+
+  window.answerSrs = function(isOk) {
+    if (isOk === 'true') {
+      state.money += 15;
+      SFX.coin();
+      pushSharedHub(true);
+      syncHud();
+      showBanner('🎉 Chính xác! +15k thưởng ôn tập từ vựng!', 2000);
+    } else {
+      showBanner('❌ Chưa đúng rồi — thử lại câu khác nhé!', 1800);
+    }
+    renderSrsModal();
+  };
+
+  /* ==================== 11. SHARED HUB BRIDGE, LOCAL PERSISTENCE & MAIN LOOP ==================== */
+  const SHARED_KEY = 'aqualogic_shared_v1';
+  const AQUA_SAVE_KEY = 'aqualogic_aquarium_save_v1';
+  let lastSyncedMoney = null;
+  let sharedPushAccum = 0;
+
+  function readSharedStore() {
+    try {
+      if (!window.localStorage) return null;
+      return JSON.parse(localStorage.getItem(SHARED_KEY) || 'null');
+    } catch (e) { return null; }
+  }
+
+  function getGardenVeggieCount() {
+    const data = readSharedStore();
+    if (!data || !data.inv) return 0;
+    return (data.inv.cabbage || 0) + (data.inv.carrot || 0);
+  }
+
+  window.pullVeggieFromGarden = function() {
+    try {
+      const data = readSharedStore();
+      if (!data || !data.inv) return;
+      if ((data.inv.cabbage || 0) > 0) data.inv.cabbage--;
+      else if ((data.inv.carrot || 0) > 0) data.inv.carrot--;
+      else { showBanner('🌱 Kho vườn chưa có Bắp Cải hoặc Cà Rốt!', 2000); return; }
+      data.updatedAt = Date.now();
+      localStorage.setItem(SHARED_KEY, JSON.stringify(data));
+      state.foods.veggie += 8;
+      SFX.coin();
+      saveAquariumLocal();
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'AQUALOGIC_SYNC' }, '*');
+      }
+      renderShopModal();
+      syncHud();
+      showBanner('🌱 Đã lấy 1 nông sản từ Kho Vườn → +8 phần Rau Cải tươi cho bể cá!', 2500);
+    } catch (e) {}
+  };
+
+  function saveAquariumLocal() {
+    try {
+      if (!window.localStorage) return;
+      const snapshot = {
+        activeTankIdx: state.activeTankIdx,
+        foods: Object.assign({}, state.foods),
+        tanks: state.tanks.map(tk => ({
+          slotIdx: tk.slotIdx,
+          unlocked: tk.unlocked,
+          water: Object.assign({}, tk.water),
+          fishes: tk.fishes
+        }))
+      };
+      localStorage.setItem(AQUA_SAVE_KEY, JSON.stringify(snapshot));
+    } catch (e) {}
+  }
+
+  function loadAquariumLocal() {
+    try {
+      if (!window.localStorage) return;
+      const saved = JSON.parse(localStorage.getItem(AQUA_SAVE_KEY) || 'null');
+      if (!saved || !Array.isArray(saved.tanks)) return;
+      if (saved.foods) Object.assign(state.foods, saved.foods);
+      if (typeof saved.activeTankIdx === 'number' && saved.activeTankIdx >= 0 && saved.activeTankIdx < 4) {
+        state.activeTankIdx = saved.activeTankIdx;
+      }
+      saved.tanks.forEach((stk, idx) => {
+        if (!state.tanks[idx]) return;
+        state.tanks[idx].unlocked = !!stk.unlocked || idx === 0;
+        if (stk.water && typeof stk.water === 'object') Object.assign(state.tanks[idx].water, stk.water);
+        if (Array.isArray(stk.fishes)) state.tanks[idx].fishes = stk.fishes;
+      });
+    } catch (e) {}
+  }
+
+  function loadSharedHub() {
+    const data = readSharedStore();
+    if (!data) {
+      lastSyncedMoney = Math.round(state.money);
+      return;
+    }
+    if (typeof data.money === 'number' && !isNaN(data.money)) state.money = data.money;
+    if (typeof data.day === 'number') state.day = data.day;
+    if (typeof data.hour === 'number') state.hour = data.hour;
+    if (data.aqua && typeof data.aqua === 'object') {
+      const unlocked = Math.max(1, Math.min(4, data.aqua.unlockedTanks || 1));
+      for (let i = 0; i < unlocked; i++) {
+        if (state.tanks[i]) state.tanks[i].unlocked = true;
+      }
+      if (typeof data.aqua.pellet === 'number' && data.aqua.pellet > state.foods.pellet) {
+        state.foods.pellet = data.aqua.pellet;
+      }
+      if (typeof data.aqua.spiru === 'number' && data.aqua.spiru > state.foods.spirulina) {
+        state.foods.spirulina = data.aqua.spiru;
+      }
+    }
+    lastSyncedMoney = Math.round(state.money);
+  }
+
+  function pushSharedHub(force) {
+    try {
+      if (!window.localStorage) return;
+      const curM = Math.round(state.money);
+      if (!force && curM === lastSyncedMoney) return;
+      const cur = readSharedStore() || {};
+      cur.money = curM;
+      cur.day = state.day;
+      cur.hour = Number(state.hour.toFixed(2));
+      const tk0 = state.tanks[0];
+      cur.aqua = {
+        totalFish: state.tanks.reduce((s, t) => s + t.fishes.length, 0),
+        tankCounts: state.tanks.map(t => t.fishes.length),
+        unlockedTanks: state.tanks.filter(t => t.unlocked).length,
+        nh3: tk0 ? tk0.water.nh3 : 0.015,
+        o2: tk0 ? tk0.water.o2 : 8.2,
+        pellet: state.foods.pellet,
+        spiru: state.foods.spirulina
+      };
+      cur.updatedAt = Date.now();
+      localStorage.setItem(SHARED_KEY, JSON.stringify(cur));
+      lastSyncedMoney = curM;
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'AQUALOGIC_SYNC' }, '*');
+      }
+    } catch (e) {}
+  }
+
+  function applyPlcLinkFromShared(dt) {
+    const data = readSharedStore();
+    if (!data || !data.plc || !state.tanks[0]) return;
+    const w = state.tanks[0].water;
+    if (data.plc.bioQ01) {
+      w.nh3 = Math.max(0.006, w.nh3 - dt * 0.008);
+      w.no2 = Math.max(0.008, w.no2 - dt * 0.008);
+    }
+    if (data.plc.airQ03) {
+      w.o2 = Math.min(8.9, w.o2 + dt * 0.35);
+    }
+  }
+
+  window.backToHub = function() {
+    saveAquariumLocal();
+    pushSharedHub(true);
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'AQUALOGIC_BACK' }, '*');
+    } else {
+      window.location.href = 'index.html';
+    }
+  };
+
+  window.addEventListener('storage', ev => {
+    if (ev.key === SHARED_KEY) {
+      const data = readSharedStore();
+      if (data && typeof data.money === 'number' && !isNaN(data.money)) {
+        state.money = data.money;
+        lastSyncedMoney = Math.round(state.money);
+        if (data.aqua) {
+          if (typeof data.aqua.pellet === 'number' && data.aqua.pellet > state.foods.pellet) state.foods.pellet = data.aqua.pellet;
+          if (typeof data.aqua.spiru === 'number' && data.aqua.spiru > state.foods.spirulina) state.foods.spirulina = data.aqua.spiru;
+        }
+        syncHud();
+      }
+    }
+  });
+
+  window.toggleFurigana = function() {
+    state.furigana = !state.furigana;
+    document.body.classList.toggle('hide-furi', !state.furigana);
+    document.getElementById('btnFuri').textContent = `ふりがな: ${state.furigana ? 'BẬT' : 'TẮT'}`;
+  };
+
+  window.toggleArLens = function() {
+    state.arLens = !state.arLens;
+    const btn = document.getElementById('btnArLens');
+    btn.textContent = `👓 Kính AR: ${state.arLens ? 'BẬT' : 'TẮT'}`;
+    btn.classList.toggle('btn-active', state.arLens);
+    if (document.getElementById('modalOrders').classList.contains('open')) renderOrdersModal();
+  };
+
+  window.toggleSound = function() {
+    SFX.enabled = !SFX.enabled;
+    document.getElementById('btnSound').textContent = SFX.enabled ? '🔊' : '🔇';
+  };
+
+  function syncHud() {
+    const tank = getActiveTank();
+    const slot = getTankSlot(tank.slotIdx);
+    const unlockedCnt = state.tanks.filter(t => t.unlocked).length;
+
+    document.getElementById('uiMoney').textContent = `${Math.round(state.money)}k`;
+    if (lastSyncedMoney !== null && Math.round(state.money) !== lastSyncedMoney) {
+      pushSharedHub(true);
+      saveAquariumLocal();
+    }
+    document.getElementById('uiDay').textContent = state.day;
+    const hh = String(Math.floor(state.hour)).padStart(2, '0');
+    const mm = String(Math.floor((state.hour % 1) * 60)).padStart(2, '0');
+    document.getElementById('uiClock').textContent = `${hh}:${mm}`;
+    document.getElementById('uiFishCap').textContent = `${tank.fishes.length} / ${slot.maxFish} cá`;
+    document.getElementById('uiTankCount').textContent = `${unlockedCnt}/4`;
+
+    // Render Multi-Tank Tabs in Top-Left HUD
+    document.getElementById('uiTankTabs').innerHTML = state.tanks.map((tk, idx) => {
+      if (!tk.unlocked) {
+        return `<button class="tank-tab" onclick="openModal('modalExpand')">+ Bể #${idx + 1}</button>`;
+      }
+      const env = evaluateTankStress(tk);
+      const isAct = idx === state.activeTankIdx;
+      return `<button class="tank-tab ${isAct ? 'active' : ''} ${env.severity >= 2 ? 'warn' : ''}" onclick="switchTank(${idx})">
+        🐠 Bể #${idx + 1} (${tk.fishes.length}) ${env.severity >= 2 ? '⚠' : ''}
+      </button>`;
+    }).join('');
+
+    document.getElementById('cnt_pellet').textContent = state.foods.pellet;
+    document.getElementById('cnt_veggie').textContent = state.foods.veggie;
+    document.getElementById('cnt_spirulina').textContent = state.foods.spirulina;
+    document.getElementById('uiOrderBadge').textContent = state.orders.length;
+  }
+
+  window.addEventListener('keydown', e => {
+    if (e.repeat) return;
+    if (e.key === 'Escape') { closeModals(); closeInspector(); }
+    if (e.key === ' ') { e.preventDefault(); dropFoodCluster(0.25 + Math.random() * 0.5); }
+  });
+
+  let lastTime = 0;
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
+    lastTime = ts;
+    const t = ts / 1000;
+
+    applyPlcLinkFromShared(dt);
+    update(dt);
+    renderScene(t);
+
+    sharedPushAccum += dt;
+    if (sharedPushAccum >= 1.5) {
+      sharedPushAccum = 0;
+      saveAquariumLocal();
+      pushSharedHub(true);
+    }
+    requestAnimationFrame(loop);
+  }
+
+  function bootAquarium() {
+    resizeAll();
+    initGame();
+    loadAquariumLocal();
+    loadSharedHub();
+    if (window.self !== window.top) {
+      const backBtn = document.getElementById('btnBackHub');
+      if (backBtn) backBtn.style.display = 'inline-flex';
+      window.parent.postMessage({ type: 'AQUALOGIC_READY', module: 'aqua' }, '*');
+    }
+    syncHud();
+    measureUiBounds();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => measureUiBounds());
+      ['hudTopLeft', 'hudTopRight', 'bottomDock'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) ro.observe(el);
+      });
+    }
+    showBanner('🐠 Bể #1 sẵn sàng! Chạm mặt nước thả thức ăn — giữ NH3/NO2 thấp để cá không bỏ ăn!', 3800);
+    requestAnimationFrame(loop);
+  }
+
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    setTimeout(bootAquarium, 0);
+  } else {
+    window.addEventListener('DOMContentLoaded', bootAquarium);
+  }
+})();
+</script>
+</body>
+</html>

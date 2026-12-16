@@ -1,0 +1,2469 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>AquaLogic — Thủy Viên Tương Lai (アクアロジック)</title>
+<style>
+  :root {
+    --bg: #071419;
+    --panel: rgba(10, 24, 31, 0.88);
+    --panel-solid: #0d2029;
+    --line: rgba(148, 226, 238, 0.18);
+    --text: #eef7f8;
+    --dim: #8db0b8;
+    --emerald: #10b981;
+    --cyan: #22d3ee;
+    --amber: #f59e0b;
+    --coral: #f43f5e;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .c-emerald { color: var(--emerald); }
+  .c-cyan { color: var(--cyan); }
+  .c-amber { color: var(--amber); }
+  .c-coral { color: var(--coral); }
+  .c-dim { color: var(--dim); }
+
+  /* Screen Manager */
+  .screen {
+    position: fixed; inset: 0; width: 100vw; height: 100vh;
+    display: none; overflow: hidden; background: var(--bg);
+  }
+  .screen.active { display: flex; flex-direction: column; }
+
+  .glass {
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  }
+
+  /* Buttons */
+  .btn {
+    background: rgba(18, 40, 50, 0.92);
+    color: var(--text);
+    border: 1px solid rgba(148, 226, 238, 0.22);
+    border-radius: 9px;
+    padding: 6px 11px;
+    font-size: 12px; font-weight: 700;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { background: rgba(28, 58, 72, 0.98); border-color: rgba(34, 211, 238, 0.55); }
+  .btn:active:not(:disabled) { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .btn-emerald { background: linear-gradient(135deg, #059669, #10b981); border-color: #34d399; color: #031510; font-weight: 800; }
+  .btn-amber { background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.52); color: #fcd34d; }
+  .btn-cyan { background: rgba(34, 211, 238, 0.16); border-color: rgba(34, 211, 238, 0.48); color: #67e8f9; }
+  .btn-coral { background: rgba(244, 63, 94, 0.18); border-color: rgba(244, 63, 94, 0.52); color: #fda4af; }
+  .btn-active { background: rgba(16, 185, 129, 0.28) !important; border-color: var(--emerald) !important; color: #a7f3d0 !important; }
+  .btn-sm { padding: 4px 8px; font-size: 11px; border-radius: 7px; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+    white-space: nowrap;
+  }
+  .tag { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; }
+  .tag-green { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); }
+  .tag-amber { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
+  .tag-coral { background: rgba(244, 63, 94, 0.2); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.4); }
+  .tag-cyan  { background: rgba(34, 211, 238, 0.2); color: #67e8f9; border: 1px solid rgba(34, 211, 238, 0.4); }
+
+  /* ==================== SCREEN 1: OVERWORLD (SPACIOUS TOP-DOWN) ==================== */
+  #walkCanvas {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    cursor: pointer; touch-action: none;
+  }
+
+  #walkTopBar {
+    position: fixed; top: 10px; left: 12px; right: 12px; z-index: 25;
+    padding: 7px 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    flex-wrap: wrap;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  #walkTopBar.hud-hidden, #walkBottomDock.hud-hidden, #minimapWrap.hud-hidden {
+    opacity: 0; pointer-events: none; transform: translateY(-8px);
+  }
+  #walkBottomDock.hud-hidden { transform: translateY(12px); }
+
+  .hud-cluster { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+  #minimapWrap {
+    position: fixed; top: 64px; right: 14px; z-index: 22;
+    padding: 6px; display: flex; flex-direction: column; gap: 4px;
+    transition: opacity 0.2s ease;
+  }
+  #minimapCanvas {
+    width: 168px; height: 114px; border-radius: 8px; display: block;
+    background: #08181f; border: 1px solid rgba(148, 226, 238, 0.22); cursor: pointer;
+  }
+
+  #nearZonePrompt {
+    position: fixed; bottom: 78px; left: 50%; transform: translateX(-50%); z-index: 26;
+    padding: 8px 16px; display: none; align-items: center; gap: 10px;
+    border-color: rgba(34, 211, 238, 0.55);
+  }
+
+  #walkBottomDock {
+    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 25;
+    max-width: calc(100vw - 24px);
+    padding: 7px 10px;
+    display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;
+    overflow-x: auto;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  #btnShowHud {
+    position: fixed; top: 10px; right: 12px; z-index: 30; display: none;
+  }
+  #btnShowHud.show { display: inline-flex; }
+
+  /* ==================== SUB-SCREENS SHARED HEADER ==================== */
+  .sub-header {
+    flex-shrink: 0;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 14px;
+    background: rgba(7, 19, 24, 0.96);
+    border-bottom: 1px solid var(--line);
+    z-index: 20;
+  }
+  .sub-body {
+    flex: 1; min-height: 0; position: relative; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+
+  .split-2 {
+    flex: 1; min-height: 0; display: grid; grid-template-columns: 1.1fr 1fr; gap: 10px;
+    padding: 10px; overflow: hidden;
+  }
+  .pane {
+    display: flex; flex-direction: column; gap: 9px; min-height: 0; overflow-y: auto;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 11px;
+  }
+  .card {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 11px; padding: 9px 11px;
+  }
+  .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .canvas-wrap {
+    flex: 1; min-height: 210px; position: relative; overflow: hidden;
+    background: #040e12; border: 1px solid rgba(34, 211, 238, 0.2); border-radius: 12px;
+  }
+  .canvas-wrap canvas { width: 100%; height: 100%; display: block; }
+
+  select, input[type="text"], textarea {
+    background: #051116; color: var(--text);
+    border: 1px solid rgba(148, 226, 238, 0.26); border-radius: 8px;
+    padding: 7px 9px; font-size: 12px; font-family: inherit; outline: none;
+  }
+  .code-editor {
+    width: 100%; flex: 1; min-height: 140px; resize: none;
+    background: #040c10; color: #bae6fd;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.5;
+  }
+
+  .fish-dock {
+    position: absolute; bottom: 10px; left: 12px; right: 12px; z-index: 15;
+    padding: 8px 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  #fishFloatWin {
+    position: absolute; top: 12px; right: 14px; z-index: 15;
+    width: 148px; overflow: hidden;
+  }
+  #fishFloatCanvas { width: 148px; height: 210px; display: block; }
+
+  .aq-dock {
+    position: absolute; bottom: 10px; left: 12px; right: 12px; z-index: 15;
+    padding: 7px 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+  }
+
+  /* ==================== FULLSCREEN GITHUB PAGES MODULE HOST ==================== */
+  #zoneFrameScreen {
+    background: #050f14; z-index: 40;
+  }
+  #zoneFrameBar {
+    position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 45;
+    padding: 5px 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    border-color: rgba(34, 211, 238, 0.45);
+    max-width: calc(100vw - 24px);
+  }
+  #zoneIframe {
+    width: 100vw; height: 100vh; border: none; display: block; background: #071318;
+  }
+
+  #toastBanner {
+    position: fixed; top: 62px; left: 50%; transform: translateX(-50%); z-index: 95;
+    padding: 9px 16px; border-radius: 12px;
+    background: rgba(7, 22, 29, 0.96); border: 1px solid rgba(34, 211, 238, 0.58);
+    color: #e0f2fe; font-size: 12.5px; font-weight: 700; text-align: center;
+    max-width: min(92vw, 560px); pointer-events: none;
+    opacity: 0; transition: opacity 0.2s ease;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.55);
+  }
+  #toastBanner.show { opacity: 1; }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 90;
+    background: rgba(3, 10, 14, 0.76); backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center; padding: 14px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: min(720px, 95vw); max-height: 88vh; overflow-y: auto;
+    background: #0d1f27; border: 1px solid rgba(148, 226, 238, 0.26);
+    border-radius: 16px; padding: 16px 18px;
+    box-shadow: 0 22px 60px rgba(0,0,0,0.68);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .close-btn {
+    width: 30px; height: 30px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(255,255,255,0.06); color: var(--text); cursor: pointer; font-size: 15px;
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+
+  @media (max-width: 900px) {
+    .split-2 { grid-template-columns: 1fr; overflow-y: auto; }
+    .pane { overflow: visible; }
+    .grid-2 { grid-template-columns: 1fr; }
+    #minimapCanvas { width: 126px; height: 86px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== SCREEN 1: OVERWORLD (SPACIOUS 2D ESTATE) ==================== -->
+<section id="scr_walk" class="screen active">
+  <canvas id="walkCanvas"></canvas>
+
+  <!-- Slim Top Bar -->
+  <header id="walkTopBar" class="glass">
+    <div class="hud-cluster">
+      <span class="pill c-amber mono">💰 <b id="uiMoney">450k</b></span>
+      <span class="pill c-cyan mono">📅 Ngày <b id="uiDay">1</b> · <b id="uiClock">08:30</b></span>
+      <span class="pill c-emerald mono">🎖 <b id="uiLevel">LV.1</b></span>
+      <button class="btn btn-sm btn-active" id="btnPlcAutoTop" onclick="toggleGardenPlcAuto()" title="Bật/tắt PLC tự tưới vườn rau">⚡ PLC Tưới: AUTO</button>
+    </div>
+    <div class="hud-cluster">
+      <button class="btn btn-sm btn-emerald" id="btnExpandGarden" onclick="expandGarden()">🌱 +6 luống (160k)</button>
+      <button class="btn btn-sm" onclick="openModal('modalInventory')">🧺 Kho (<span id="uiInvCount">7</span>)</button>
+      <button class="btn btn-sm btn-amber" onclick="openModal('modalTrophy')">🏆 Kỷ Lục</button>
+      <button class="btn btn-sm btn-cyan" onclick="openModal('modalAvatar')" title="Ghép ảnh khuôn mặt bạn lên nhân vật">👤 Mặt tôi</button>
+      <button class="btn btn-sm" onclick="zoomWalk(-0.14)" title="Thu nhỏ góc nhìn">🔍−</button>
+      <button class="btn btn-sm" onclick="zoomWalk(0.14)" title="Phóng to cận cảnh">🔍+</button>
+      <button class="btn btn-sm" onclick="advanceSixHours()">⏩ +6h</button>
+      <button class="btn btn-sm" id="btnDayNight" onclick="toggleDayNight()">☀ Ngày</button>
+      <button class="btn btn-sm" onclick="toggleOverworldHud()" title="Ẩn thanh giao diện để ngắm sân rộng">👁 Ẩn HUD</button>
+    </div>
+  </header>
+  <button id="btnShowHud" class="btn btn-cyan btn-sm" onclick="toggleOverworldHud()">👁 Hiện HUD</button>
+
+  <!-- Minimap -->
+  <div id="minimapWrap" class="glass">
+    <div class="row-between" style="font-size:10px">
+      <b class="c-cyan">🗺 Bản đồ khuôn viên</b>
+      <span id="uiZoomPct" class="mono c-dim">88%</span>
+    </div>
+    <canvas id="minimapCanvas" width="168" height="114"></canvas>
+  </div>
+
+  <!-- Contextual Prompt near Building -->
+  <div id="nearZonePrompt" class="glass">
+    <span id="nearZoneLabel" style="font-size:12.5px;font-weight:700" class="c-cyan">⚡ Phòng Điều Khiển PLC</span>
+    <button class="btn btn-emerald btn-sm" id="nearZoneBtn" onclick="enterNearZone()">Bước vào (E)</button>
+  </div>
+
+  <!-- Slim Bottom Navigation Dock -->
+  <nav id="walkBottomDock" class="glass">
+    <button class="btn btn-cyan" onclick="enterScreen('scr_fish')">🎣 Hồ Câu Đài</button>
+    <button class="btn btn-emerald" onclick="walkToGarden()">🌱 Vườn Rau (<span id="uiBedCount">6</span>)</button>
+    <button class="btn btn-cyan" onclick="enterScreen('scr_aqua')">🐠 4 Bể Cá (<span id="uiAqFishCnt">4</span>)</button>
+    <button class="btn btn-amber" onclick="enterScreen('scr_plc')">⚡ Phòng PLC</button>
+    <button class="btn btn-emerald" onclick="enterScreen('scr_work')">🖥 Làm Việc Kỹ Sư</button>
+    <button class="btn" onclick="openModal('modalShop')">🛒 Quầy Vật Tư</button>
+  </nav>
+</section>
+
+<!-- ==================== SCREEN 2: KHU CÂU ĐÀI (BẢN DỰ PHÒNG NHANH) ==================== -->
+<section id="scr_fish" class="screen">
+  <header class="sub-header">
+    <div class="hud-cluster">
+      <button class="btn btn-cyan" onclick="enterScreen('scr_walk')">⬅ Ra Sân Tổng</button>
+      <b class="c-emerald">🎣 Khu Câu Đài (Bản Nhanh)</b>
+      <span class="pill c-amber mono">💰 <b id="fMoney">450k</b></span>
+      <span class="pill c-cyan mono" id="fWeatherPill">☀ Nắng dịu · 26°C</span>
+    </div>
+    <div class="hud-cluster">
+      <button class="btn btn-sm btn-amber" onclick="openModal('modalBaitMix')">🥣 Phối Mồi 5★</button>
+      <button class="btn btn-sm btn-cyan" onclick="openModal('modalAvatar')">👤 Mặt tôi</button>
+      <button class="btn btn-sm" onclick="cycleFishWeather()">🌦 Đổi Thời Tiết</button>
+      <button class="btn btn-sm btn-emerald" onclick="sellFishKeepnet()">🧺 Bán Rọng (<span id="fNetCnt">0</span>)</button>
+    </div>
+  </header>
+  <div class="sub-body">
+    <canvas id="fishCanvas" style="width:100%;height:100%;display:block;cursor:crosshair"></canvas>
+    <div id="fishFloatWin" class="glass">
+      <div class="row-between" style="padding:5px 8px;font-size:10.5px;border-bottom:1px solid var(--line)">
+        <b class="c-cyan">🔍 Phao Zoom</b>
+        <span id="fStageTxt" class="mono c-amber">Trên tay</span>
+      </div>
+      <canvas id="fishFloatCanvas" width="148" height="210"></canvas>
+      <div class="row-between" style="padding:5px 8px;font-size:10.5px;background:rgba(5,14,19,0.9)">
+        <b id="fNotchTxt" class="mono">2.0 nấc</b>
+        <span id="fBaitPctTxt" class="mono c-amber">Mồi 100%</span>
+      </div>
+    </div>
+    <div class="fish-dock glass">
+      <div style="font-size:11.5px">
+        <b class="c-cyan" id="fGearTxt">Cần 5.4m 5H · Phao 2.4g (Cân 4 · Câu 2)</b>
+        <div class="c-dim" id="fBaitTxt">Mồi kéo 5★ · Ổ mồi: 0%</div>
+      </div>
+      <div class="hud-cluster">
+        <button class="btn btn-amber" onclick="fishThrowGroundbait()">🎯 Xả ổ (X)</button>
+        <button class="btn" onclick="fishRetrieve()">↩ Thu dây</button>
+        <button class="btn btn-emerald" id="btnFishMain" onclick="fishPrimaryAction()">🎣 Ra Mồi (Space)</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SCREEN 3: KHU NUÔI 4 BỂ CÁ (BẢN DỰ PHÒNG NHANH) ==================== -->
+<section id="scr_aqua" class="screen">
+  <header class="sub-header">
+    <div class="hud-cluster">
+      <button class="btn btn-cyan" onclick="enterScreen('scr_walk')">⬅ Ra Sân Tổng</button>
+      <b class="c-cyan">🐠 Khu Nuôi 4 Bể Cá (Bản Nhanh)</b>
+      <span class="pill c-amber mono">💰 <b id="aMoney">450k</b></span>
+      <div id="aqTankTabs" class="hud-cluster"></div>
+    </div>
+    <div class="hud-cluster">
+      <button class="btn btn-sm btn-emerald" onclick="buyAqFishRandom()">🐟 Thả Cá Giống (-60k)</button>
+      <button class="btn btn-sm btn-amber" onclick="openModal('modalJpOrders')">🇯🇵 Đơn Nhật</button>
+      <button class="btn btn-sm btn-cyan" onclick="unlockNextTank()">🏠 Mở Bể Mới</button>
+    </div>
+  </header>
+  <div class="sub-body">
+    <canvas id="aqCanvas" style="width:100%;height:100%;display:block;cursor:pointer"></canvas>
+    <div class="aq-dock glass">
+      <div class="hud-cluster">
+        <b class="c-emerald" style="font-size:11.5px">🍽 Thức ăn:</b>
+        <button class="btn btn-sm btn-active" id="aqFood_pellet" onclick="setAqFood('pellet')">🟤 Cám (<span id="aqCntPellet">24</span>)</button>
+        <button class="btn btn-sm" id="aqFood_veggie" onclick="setAqFood('veggie')">🥬 Rau vườn (<span id="aqCntVeggie">3</span>)</button>
+        <button class="btn btn-sm" id="aqFood_spiru" onclick="setAqFood('spiru')">✨ Tảo (<span id="aqCntSpiru">12</span>)</button>
+        <button class="btn btn-sm btn-emerald" onclick="dropAqFood(0.5)">🫳 Rải mồi</button>
+      </div>
+      <div class="hud-cluster">
+        <button class="btn btn-sm" onclick="aqAction('filter')">🧽 Rửa lọc</button>
+        <button class="btn btn-sm" onclick="aqAction('bio')">🦠 Vi sinh (-12k)</button>
+        <button class="btn btn-sm btn-cyan" onclick="aqAction('water')">💧 Thay nước (-15k)</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SCREEN 4: PHÒNG ĐIỀU KHIỂN PLC (BẢN DỰ PHÒNG NHANH) ==================== -->
+<section id="scr_plc" class="screen">
+  <header class="sub-header">
+    <div class="hud-cluster">
+      <button class="btn btn-cyan" onclick="enterScreen('scr_walk')">⬅ Ra Sân Tổng</button>
+      <b class="c-amber">⚡ Phòng PLC · SCADA (Bản Nhanh)</b>
+      <span id="plcCpuPill" class="tag tag-green mono">CPU: RUN</span>
+    </div>
+    <div class="hud-cluster">
+      <button class="btn btn-sm btn-emerald" onclick="setPlcCpu('RUN')">▶ RUN</button>
+      <button class="btn btn-sm btn-amber" onclick="setPlcCpu('STOP')">■ STOP</button>
+      <button class="btn btn-sm btn-coral" id="btnPlcEstop" onclick="togglePlcEstop()">🛑 E-STOP</button>
+      <button class="btn btn-sm btn-cyan" onclick="injectPlcDrought()">🌵 Test Hạn Hán Vườn</button>
+    </div>
+  </header>
+  <div class="split-2">
+    <div class="pane">
+      <div class="row-between">
+        <b class="c-cyan" style="font-size:13px">🖥 Sơ Đồ P&ID Kết Nối Thật (Bể Cá ↔ Vườn Rau)</b>
+        <span class="tag tag-green mono" id="plcLinkBadge">Q0.5 Van Tưới: CHỜ</span>
+      </div>
+      <div class="canvas-wrap"><canvas id="plcPidCanvas"></canvas></div>
+      <div class="card" style="font-size:11.5px;line-height:1.45">
+        <b class="c-emerald">🔗 Liên kết trực tiếp ngoài sân:</b> Khi độ ẩm bất kỳ luống rau nào giảm xuống <code>&lt;= Setpoint</code> và CPU ở chế độ <b>RUN</b>, Van điện từ <code>Q0.5</code> sẽ tự mở bơm nước tưới cho toàn bộ vườn rau ngoài sân rồi tự ngắt khi đạt <code>84%</code>!
+      </div>
+    </div>
+    <div class="pane">
+      <div class="row-between">
+        <b class="c-amber" style="font-size:13px">⚡ Tủ Ladder Logic (OB1) & Công Tắc HMI</b>
+        <button class="btn btn-sm btn-emerald" onclick="setAllPlcAuto()">⚡ Tất cả AUTO</button>
+      </div>
+      <div id="plcRungsBox" style="display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SCREEN 5: PHÒNG LÀM VIỆC KỸ SƯ (BẢN DỰ PHÒNG NHANH) ==================== -->
+<section id="scr_work" class="screen">
+  <header class="sub-header">
+    <div class="hud-cluster">
+      <button class="btn btn-cyan" onclick="enterScreen('scr_walk')">⬅ Ra Sân Tổng</button>
+      <b class="c-emerald">🖥 Phòng Làm Việc Kỹ Sư (Bản Nhanh)</b>
+      <span class="pill c-amber mono">💰 <b id="wMoney">450k</b></span>
+      <span class="pill c-cyan mono">🎖 <b id="wLevel">LV.1</b></span>
+    </div>
+    <div class="hud-cluster">
+      <button class="btn btn-sm btn-active" id="wTab_plc" onclick="switchWorkTab('plc')">⚡ PLC ST</button>
+      <button class="btn btn-sm" id="wTab_cnc" onclick="switchWorkTab('cnc')">🛠 CNC G-Code</button>
+      <button class="btn btn-sm" id="wTab_lang" onclick="switchWorkTab('lang')">🌐 EN / JP</button>
+      <button class="btn btn-sm" id="wTab_pomo" onclick="switchWorkTab('pomo')">⏱ Pomodoro & Việc</button>
+    </div>
+  </header>
+  <div id="workBody" class="split-2"></div>
+</section>
+
+<!-- ==================== FULLSCREEN IFRAME HOST (GITHUB PAGES FULL MODULES) ==================== -->
+<section id="zoneFrameScreen" class="screen">
+  <div id="zoneFrameBar" class="glass">
+    <button class="btn btn-cyan btn-sm" onclick="closeFullModule()">⬅ Ra Sân Tổng</button>
+    <span id="zoneFrameTitle" class="c-emerald" style="font-size:11.5px;font-weight:800">Đang tải khu chuyên sâu...</span>
+    <span class="pill c-amber mono" style="padding:2px 8px;font-size:11px">💰 <b id="zfMoney">450k</b></span>
+    <button class="btn btn-amber btn-sm" id="btnFallbackBuiltIn" style="display:none" onclick="openFallbackBuiltIn()">⚡ Mở bản tích hợp nhanh</button>
+  </div>
+  <iframe id="zoneIframe" title="AquaLogic Module"></iframe>
+</section>
+
+<!-- ==================== MODALS ==================== -->
+<div id="modalBed" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal-card" style="width:min(500px,95vw)">
+    <div class="row-between">
+      <b id="bedModalTitle" class="c-emerald" style="font-size:15px">🌱 Chi Tiết Luống Rau</b>
+      <button class="close-btn" onclick="closeModals()">✕</button>
+    </div>
+    <div id="bedModalBody"></div>
+  </div>
+</div>
+
+<div id="modalInventory" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal-card">
+    <div class="row-between">
+      <b class="c-emerald" style="font-size:15px">🧺 Kho Nông Sản Vườn (Dùng Trộn Mồi Câu & Cho Cá Ăn)</b>
+      <button class="close-btn" onclick="closeModals()">✕</button>
+    </div>
+    <div id="invGrid" class="grid-2"></div>
+  </div>
+</div>
+
+<div id="modalTrophy" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal-card">
+    <div class="row-between">
+      <b class="c-amber" style="font-size:15px">🏆 Bảng Kỷ Lục Săn Cá Hồ Tự Nhiên</b>
+      <button class="close-btn" onclick="closeModals()">✕</button>
+    </div>
+    <div id="trophyGrid" class="grid-2"></div>
+  </div>
+</div>
+
+<div id="modalShop" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal-card">
+    <div class="row-between">
+      <b class="c-cyan" style="font-size:15px">🛒 Quầy Vật Tư Thủy Viên</b>
+      <button class="close-btn" onclick="closeModals()">✕</button>
+    </div>
+    <div class="grid-2">
+      <div class="card row-between">
+        <div><b>🧪 Phân Hữu Cơ (+5 gói)</b><div class="c-dim" style="font-size:11px">Tăng tốc lớn cho luống rau chọn lọc</div></div>
+        <button class="btn btn-amber" onclick="shopBuy('fert', 30)">💰 30k</button>
+      </div>
+      <div class="card row-between">
+        <div><b>🟤 Cám Cá Đạm 42% (+20 viên)</b><div class="c-dim" style="font-size:11px">Thức ăn chính cho 4 bể cá cảnh</div></div>
+        <button class="btn btn-amber" onclick="shopBuy('pellet', 20)">💰 20k</button>
+      </div>
+      <div class="card row-between">
+        <div><b>✨ Tảo Spirulina (+15 viên)</b><div class="c-dim" style="font-size:11px">Giúp cá Koi, Ranchu, Cá Dĩa lên màu rực</div></div>
+        <button class="btn btn-amber" onclick="shopBuy('spiru', 25)">💰 25k</button>
+      </div>
+      <div class="card row-between">
+        <div><b>🥣 Mồi Câu Tổng Hợp (+25 viên)</b><div class="c-dim" style="font-size:11px">Bổ sung mồi câu & 10 nắm xả ổ</div></div>
+        <button class="btn btn-amber" onclick="shopBuy('bait', 25)">💰 25k</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="modalBaitMix" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal-card">
+    <div class="row-between">
+      <b class="c-amber" style="font-size:15px">🥣 Phối Mồi Câu 5★ (Tận Dụng Nông Sản Từ Vườn)</b>
+      <button class="close-btn" onclick="closeModals()">✕</button>
+    </div>
+    <div id="baitMixBody" style="display:flex;flex-direction:column;gap:8px"></div>
+  </div>
+</div>
+
+<div id="modalJpOrders" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal-card">
+    <div class="row-between">
+      <b class="c-amber" style="font-size:15px">🇯🇵 Đơn Hàng Cá Cảnh Nghệ Nhân Nhật Bản</b>
+      <button class="close-btn" onclick="closeModals()">✕</button>
+    </div>
+    <div id="jpOrdersBody" style="display:flex;flex-direction:column;gap:8px"></div>
+  </div>
+</div>
+
+<div id="modalAvatar" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal-card" style="width:min(620px,95vw)">
+    <div class="row-between">
+      <b class="c-cyan" style="font-size:15px">👤 Ghép Ảnh Khuôn Mặt Lên Nhân Vật</b>
+      <button class="close-btn" onclick="closeModals()">✕</button>
+    </div>
+    <input type="file" id="faceFileInput" accept="image/*" style="display:none" onchange="handleFaceUpload(event)" />
+    <div class="grid-2">
+      <div class="card" style="display:flex;flex-direction:column;align-items:center;gap:10px">
+        <canvas id="avatarPreviewCanvas" width="180" height="180" style="width:170px;height:170px;border-radius:14px;background:radial-gradient(circle at 50% 35%, #1d444d, #07161c);border:1px solid rgba(148,226,238,0.28)"></canvas>
+        <div style="display:flex;gap:6px;width:100%">
+          <button class="btn btn-emerald" style="flex:1" onclick="document.getElementById('faceFileInput').click()">📷 Chọn ảnh mặt tôi</button>
+          <button class="btn btn-coral btn-sm" onclick="clearFacePhoto()">🗑 Xóa</button>
+        </div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:9px;font-size:12px">
+        <b class="c-amber">🎛 Căn chỉnh khuôn mặt cho khớp đầu nhân vật</b>
+        <label class="row-between">
+          <span>Phóng to:</span>
+          <input type="range" id="rngFaceZoom" min="100" max="260" value="125" oninput="updateAvatarPref('zoom', this.value/100)" style="width:58%" />
+        </label>
+        <label class="row-between">
+          <span>Trái / Phải:</span>
+          <input type="range" id="rngFaceOffX" min="-50" max="50" value="0" oninput="updateAvatarPref('offX', Number(this.value))" style="width:58%" />
+        </label>
+        <label class="row-between">
+          <span>Lên / Xuống:</span>
+          <input type="range" id="rngFaceOffY" min="-50" max="50" value="0" oninput="updateAvatarPref('offY', Number(this.value))" style="width:58%" />
+        </label>
+        <label class="row-between" style="cursor:pointer;margin-top:2px">
+          <span>Đội mũ kỹ sư màu xanh:</span>
+          <input type="checkbox" id="chkFaceCap" checked onchange="updateAvatarPref('showCap', this.checked)" />
+        </label>
+        <div class="c-dim" style="font-size:11px;line-height:1.45">Ảnh sẽ tự đồng bộ trên nhân vật cả ngoài Sân Tổng lẫn trong Khu Câu Đài chuyên sâu!</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toastBanner"></div>
+
+<script>
+(() => {
+  /* ==================== 1. UNIVERSAL SAFE HELPERS ==================== */
+  function rRect(g, x, y, w, h, r) {
+    const rr = Math.min(r || 0, Math.abs(w) / 2, Math.abs(h) / 2);
+    g.beginPath();
+    g.moveTo(x + rr, y);
+    g.arcTo(x + w, y, x + w, y + h, rr);
+    g.arcTo(x + w, y + h, x, y + h, rr);
+    g.arcTo(x, y + h, x, y, rr);
+    g.arcTo(x, y, x + w, y, rr);
+    g.closePath();
+  }
+
+  const SFX = {
+    ctx: null,
+    ensure() {
+      try {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        return this.ctx;
+      } catch (e) { return null; }
+    },
+    tone(freq, type, dur, vol) {
+      const c = this.ensure();
+      if (!c) return;
+      try {
+        const now = c.currentTime;
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = type || 'sine'; o.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(vol || 0.045, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        o.connect(g); g.connect(c.destination);
+        o.start(now); o.stop(now + dur);
+      } catch (e) {}
+    },
+    click() { this.tone(600, 'triangle', 0.04, 0.035); },
+    coin() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, 'triangle', 0.13, 0.05), i * 55)); },
+    plop() { this.tone(280, 'sine', 0.11, 0.06); },
+    err()  { this.tone(200, 'sawtooth', 0.14, 0.045); }
+  };
+
+  function speak(text, lang) {
+    try {
+      if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = lang || 'en-US'; u.rate = 0.92;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  window.speak = speak;
+
+  let toastTimer = null;
+  function showToast(msg, dur) {
+    const el = document.getElementById('toastBanner');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), dur || 2600);
+  }
+
+  /* ==================== 2. CATALOGS ==================== */
+  const CROPS = [
+    { id: 'cabbage',     name: 'Bắp Cải Cuộn',     icon: '🥬', sell: 24, growPerDay: 28, use: 'Thức ăn tươi cho bể cá cảnh' },
+    { id: 'corn',        name: 'Ngô Ngọt Vàng',    icon: '🌽', sell: 28, growPerDay: 24, use: 'Nguyên liệu trộn mồi câu Chép/Trắm' },
+    { id: 'sweetpotato', name: 'Khoai Lang Tím',   icon: '🍠', sell: 32, growPerDay: 22, use: 'Nguyên liệu mồi ngọt săn Chép cụ' },
+    { id: 'tomato',      name: 'Cà Chua Bi Đỏ',    icon: '🍅', sell: 26, growPerDay: 26, use: 'Nông sản giá trị cao' },
+    { id: 'carrot',      name: 'Cà Rốt Cam',       icon: '🥕', sell: 25, growPerDay: 27, use: 'Bổ sung sắc tố màu cho cá cảnh' },
+    { id: 'strawberry',  name: 'Dâu Tây Thảo Mộc', icon: '🍓', sell: 36, growPerDay: 20, use: 'Hương thơm thanh phối mồi 5★' }
+  ];
+
+  const FISH_SPECIES = [
+    { id: 'rophi',   name: 'Rô Phi Tự Nhiên', minKg: 0.4, maxKg: 4.6, price: 48 },
+    { id: 'chep',    name: 'Cá Chép Vàng',    minKg: 1.2, maxKg: 6.2, price: 85 },
+    { id: 'tramco',  name: 'Cá Trắm Cỏ',      minKg: 1.8, maxKg: 8.2, price: 82 },
+    { id: 'tramden', name: 'Cá Trắm Đen Cụ',  minKg: 3.5, maxKg: 13.5, price: 130 },
+    { id: 'chim',    name: 'Cá Chim Trắng',   minKg: 1.0, maxKg: 9.5, price: 95 },
+    { id: 'troi',    name: 'Cá Trôi',         minKg: 0.3, maxKg: 1.5, price: 52 },
+    { id: 'diec',    name: 'Cá Diếc',         minKg: 0.2, maxKg: 0.9, price: 62 }
+  ];
+
+  const FISH_WEATHERS = [
+    { label: '☀ Nắng dịu · 26°C', bonus: 1.0 },
+    { label: '🌧 Mưa rào · 22°C', bonus: 1.25 },
+    { label: '💨 Gió nhẹ · 24°C', bonus: 0.95 },
+    { label: '🌙 Câu đêm · 23°C', bonus: 1.15 }
+  ];
+
+  const AQ_SPECIES = [
+    { id: 'ranchu',  name: 'Ranchu Đỏ Trắng',     jp: 'ランチュウ',       col: '#f59e0b', patch: '#dc2626', sell: 120 },
+    { id: 'oranda',  name: 'Oranda Hạc Đỉnh Hồng', jp: 'タンチョウオランダ', col: '#f8fafc', patch: '#ef4444', sell: 145 },
+    { id: 'kohaku',  name: 'Koi Kohaku',          jp: '紅白錦鯉',         col: '#f8fafc', patch: '#e11d48', sell: 210 },
+    { id: 'discus',  name: 'Cá Dĩa Bồ Câu Đỏ',    jp: 'ディスカス',       col: '#fb923c', patch: '#38bdf8', sell: 260 },
+    { id: 'arowana', name: 'Ngân Long (Cá Rồng)', jp: 'シルバーアロワナ',  col: '#cbd5e1', patch: '#67e8f9', sell: 380 }
+  ];
+
+  const WORK_VOCAB = [
+    { w: 'Solenoid Valve', m: 'Van điện từ đóng/mở dòng nước tưới bằng PLC', lang: 'en-US' },
+    { w: 'Interlock',      m: 'Khóa liên động an toàn giữa các thiết bị công nghiệp', lang: 'en-US' },
+    { w: 'Feed Rate (F)',  m: 'Tốc độ tiến dao cắt CNC (mm/phút)', lang: 'en-US' },
+    { w: '非常停止 (ひじょうていし)', m: 'Nút dừng khẩn cấp (E-STOP)', lang: 'ja-JP' },
+    { w: '図面 (ずめん)',   m: 'Bản vẽ kỹ thuật cơ khí / điện', lang: 'ja-JP' },
+    { w: '水換え (みずかえ)', m: 'Thay nước định kỳ cho bể cá cảnh', lang: 'ja-JP' }
+  ];
+
+  const WORLD = { w: 2800, h: 1900 };
+
+  const ZONES = {
+    pond: { id: 'scr_fish', label: '🎣 Hồ Câu Đài Tự Nhiên',           x: 140,  y: 120,  w: 1120, h: 660, doorX: 700,  doorY: 820 },
+    aqua: { id: 'scr_aqua', label: '🐠 Nhà Kính 4 Bể Cá Cảnh',          x: 1520, y: 140,  w: 1100, h: 620, doorX: 2070, doorY: 810 },
+    plc:  { id: 'scr_plc',  label: '⚡ Phòng Điều Khiển PLC · SCADA',   x: 160,  y: 1080, w: 560,  h: 420, doorX: 440,  doorY: 1535, roof: 'solar' },
+    work: { id: 'scr_work', label: '🖥 Phòng Làm Việc Kỹ Sư',           x: 2080, y: 1080, w: 560,  h: 420, doorX: 2360, doorY: 1535, roof: 'glass' },
+    shop: { id: 'modalShop',label: '🛒 Quầy Vật Tư Thủy Viên',          x: 1140, y: 1520, w: 520,  h: 280, doorX: 1400, doorY: 1485, roof: 'tile' }
+  };
+
+  /* ==================== 3. UNIFIED GAME STATE ==================== */
+  const state = {
+    activeScreen: 'scr_walk',
+    hudHidden: false,
+    money: 450,
+    day: 1,
+    hour: 8.5,
+    isNight: false,
+    level: 1,
+    xp: 20,
+    fertilizer: 6,
+
+    inv: { cabbage: 2, corn: 2, sweetpotato: 1, tomato: 1, carrot: 1, strawberry: 0 },
+    trophies: {},
+
+    player: { x: 1380, y: 920, tx: null, ty: null, speed: 340, dir: 1, step: 0 },
+    cam: { x: 1380, y: 920, zoom: 0.88 },
+    keys: {},
+    nearZone: null,
+    roofAlphas: { plc: 1, work: 1, shop: 1 },
+
+    // Custom Face Avatar (Shared between Overworld & Fishing)
+    avatar: { img: null, zoom: 1.25, offX: 0, offY: 0, showCap: true },
+
+    // Garden Beds (6 -> 12 -> 18)
+    bedSlots: 6,
+    beds: [],
+    selectedBedIdx: -1,
+
+    // Fishing Sub-Screen State (Fallback)
+    fish: {
+      phase: 'IDLE',
+      t: 0,
+      weatherIdx: 0,
+      floatNotch: 2.0,
+      biteTimer: 3.5,
+      biteWin: false,
+      fightProg: 50,
+      hookedSpecies: null,
+      nestPct: 20,
+      baitCount: 25,
+      groundCount: 10,
+      baitStars: 5,
+      baitName: 'Mồi kéo 5★',
+      keepnet: []
+    },
+
+    // Multi-Tank Aquarium State (4 Independent Tanks)
+    aqua: {
+      activeTank: 0,
+      foodType: 'pellet',
+      pellet: 24,
+      spiru: 12,
+      syncedTotalFish: null,
+      syncedTankCounts: null,
+      tanks: [
+        { id: 0, name: 'Bể #1 Thủy Sinh',   unlocked: true,  temp: 26.0, ph: 7.1, nh3: 0.015, o2: 8.2, dirt: 12, fishes: [], pellets: [] },
+        { id: 1, name: 'Bể #2 Koi & Vàng',  unlocked: false, temp: 24.5, ph: 7.3, nh3: 0.010, o2: 8.5, dirt: 5,  fishes: [], pellets: [] },
+        { id: 2, name: 'Bể #3 Cá Dĩa',      unlocked: false, temp: 28.0, ph: 6.6, nh3: 0.010, o2: 8.1, dirt: 5,  fishes: [], pellets: [] },
+        { id: 3, name: 'Bể #4 Ngân Long',   unlocked: false, temp: 26.5, ph: 7.0, nh3: 0.010, o2: 8.4, dirt: 5,  fishes: [], pellets: [] }
+      ]
+    },
+
+    // PLC / SCADA State
+    plc: {
+      cpu: 'RUN',
+      eStop: false,
+      autoGarden: true,
+      moistSp: 52,
+      nh3Sp: 0.045,
+      o2Sp: 6.2,
+      modes: { Q05: 'AUTO', Q01: 'AUTO', Q03: 'AUTO' },
+      valveQ05: false,
+      bioQ01: false,
+      airQ03: false
+    },
+
+    // Engineer Workspace State (Fallback)
+    work: {
+      tab: 'plc',
+      plcCode: 'IF MOIST < 52 AND NOT RAIN THEN\n  Q0.5 := TRUE;\n  Q0.0 := TRUE;\nELSE\n  Q0.5 := FALSE;\nEND_IF;',
+      cncCode: 'G21 G90\nG00 X15 Y15\nG01 X15 Y65 F240\nG01 X85 Y65\nG01 X85 Y45\nM30',
+      cncMoves: [],
+      quizIdx: 0,
+      pomoSec: 25 * 60,
+      pomoRun: false,
+      tasks: [
+        { id: 'tk1', title: 'Giải bài tập PLC tự tưới vườn rau', reward: 85, done: false },
+        { id: 'tk2', title: 'Code phay CNC rãnh chữ L (100×80mm)', reward: 95, done: false }
+      ]
+    }
+  };
+
+  /* ==================== 4. GARDEN & AQUARIUM INITIALIZATION ==================== */
+  function createGardenBeds(count) {
+    const startX = 820, startY = 890;
+    const cols = 6, cellW = 190, cellH = 175, gapX = 18, gapY = 18;
+    const existing = state.beds.slice();
+    state.beds = [];
+    for (let i = 0; i < count; i++) {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const prev = existing[i];
+      state.beds.push({
+        idx: i,
+        x: startX + col * (cellW + gapX),
+        y: startY + row * (cellH + gapY),
+        w: cellW,
+        h: cellH,
+        cropId: prev ? prev.cropId : CROPS[i % CROPS.length].id,
+        growth: prev ? prev.growth : (48 + (i % 6) * 9),
+        moisture: prev ? prev.moisture : (58 + (i % 3) * 8),
+        fertilized: prev ? prev.fertilized : false
+      });
+    }
+  }
+
+  function initAquariumFishes() {
+    const tk0 = state.aqua.tanks[0];
+    if (tk0.fishes.length > 0) return;
+    ['ranchu', 'oranda', 'kohaku', 'discus'].forEach((sid, i) => {
+      tk0.fishes.push({
+        id: 'af_' + i,
+        speciesId: sid,
+        cm: 8 + i * 2,
+        health: 96,
+        hunger: 65,
+        nx: 0.22 + i * 0.18,
+        ny: 0.35 + (i % 2) * 0.22,
+        vx: (i % 2 === 0 ? 1 : -1) * 0.055,
+        vy: 0,
+        facing: i % 2 === 0 ? 1 : -1,
+        phase: i * 1.5
+      });
+    });
+  }
+
+  function addXp(amount) {
+    state.xp += amount;
+    while (state.xp >= state.level * 100) {
+      state.xp -= state.level * 100;
+      state.level++;
+      showToast(`🎖 THĂNG CẤP KỸ SƯ LV.${state.level}!`, 3000);
+    }
+  }
+
+  /* ==================== 4B. GITHUB PAGES SHARED SYNC BRIDGE ==================== */
+  const SHARED_KEY = 'aqualogic_shared_v1';
+  const MODULE_FILES = {
+    scr_fish: { file: 'aqualogic_fishing.html',   title: '🎣 Khu Câu Đài Chuyên Sâu' },
+    scr_aqua: { file: 'aqualogic_aquarium.html',  title: '🐠 Khu Nuôi 4 Bể Cá Cảnh Thực Tế' },
+    scr_plc:  { file: 'aqualogic_plc.html',       title: '⚡ Phòng Điều Khiển PLC · SCADA' },
+    scr_work: { file: 'aqualogic_workspace.html', title: '🖥 Phòng Làm Việc Kỹ Sư' }
+  };
+  let pendingFallbackScreen = null;
+  let iframeHandshakeTimer = null;
+  let iframeHandshakeOk = false;
+
+  function readSharedStore() {
+    try {
+      if (!window.localStorage) return null;
+      return JSON.parse(localStorage.getItem(SHARED_KEY) || 'null');
+    } catch (e) { return null; }
+  }
+
+  function pushSharedState() {
+    try {
+      if (!window.localStorage) return;
+      const cur = readSharedStore() || {};
+      const avgMoist = state.beds.length
+        ? Math.round(state.beds.reduce((s, b) => s + b.moisture, 0) / state.beds.length)
+        : 60;
+      const tk0 = state.aqua.tanks[0];
+      const payload = Object.assign(cur, {
+        money: Math.round(state.money),
+        day: state.day,
+        hour: Number(state.hour.toFixed(2)),
+        level: state.level,
+        xp: state.xp,
+        inv: Object.assign({}, state.inv),
+        trophies: Object.assign({}, state.trophies),
+        garden: {
+          bedSlots: state.bedSlots,
+          avgMoisture: avgMoist
+        },
+        plc: {
+          cpu: state.plc.cpu,
+          eStop: state.plc.eStop,
+          valveQ05: state.plc.valveQ05,
+          bioQ01: state.plc.bioQ01,
+          airQ03: state.plc.airQ03,
+          moistSp: state.plc.moistSp,
+          avgMoisture: avgMoist
+        },
+        aqua: {
+          totalFish: typeof state.aqua.syncedTotalFish === 'number'
+            ? state.aqua.syncedTotalFish
+            : state.aqua.tanks.reduce((s, tk) => s + tk.fishes.length, 0),
+          tankCounts: Array.isArray(state.aqua.syncedTankCounts)
+            ? state.aqua.syncedTankCounts
+            : state.aqua.tanks.map(tk => tk.fishes.length),
+          unlockedTanks: state.aqua.tanks.filter(tk => tk.unlocked).length,
+          nh3: tk0 ? tk0.nh3 : 0.015,
+          o2: tk0 ? tk0.o2 : 8.2,
+          pellet: state.aqua.pellet,
+          spiru: state.aqua.spiru
+        },
+        updatedAt: Date.now()
+      });
+      localStorage.setItem(SHARED_KEY, JSON.stringify(payload));
+    } catch (e) {}
+  }
+
+  function pullSharedState() {
+    const data = readSharedStore();
+    if (!data) return;
+    if (typeof data.money === 'number' && !isNaN(data.money)) state.money = data.money;
+    if (typeof data.day === 'number') state.day = data.day;
+    if (typeof data.hour === 'number') state.hour = data.hour;
+    if (typeof data.level === 'number') state.level = data.level;
+    if (typeof data.xp === 'number') state.xp = data.xp;
+    if (data.inv && typeof data.inv === 'object') Object.assign(state.inv, data.inv);
+    if (data.trophies && typeof data.trophies === 'object') Object.assign(state.trophies, data.trophies);
+    if (data.plc && typeof data.plc === 'object') {
+      if (data.plc.cpu) state.plc.cpu = data.plc.cpu;
+      if (typeof data.plc.eStop === 'boolean') state.plc.eStop = data.plc.eStop;
+      if (typeof data.plc.valveQ05 === 'boolean') state.plc.valveQ05 = data.plc.valveQ05;
+      if (typeof data.plc.bioQ01 === 'boolean') state.plc.bioQ01 = data.plc.bioQ01;
+      if (typeof data.plc.airQ03 === 'boolean') state.plc.airQ03 = data.plc.airQ03;
+      if (typeof data.plc.moistSp === 'number') state.plc.moistSp = data.plc.moistSp;
+    }
+    if (data.aqua && typeof data.aqua === 'object') {
+      const unlocked = Math.max(1, Math.min(4, data.aqua.unlockedTanks || 1));
+      for (let i = 0; i < 4; i++) state.aqua.tanks[i].unlocked = i < unlocked;
+      if (typeof data.aqua.nh3 === 'number') state.aqua.tanks[0].nh3 = data.aqua.nh3;
+      if (typeof data.aqua.o2 === 'number') state.aqua.tanks[0].o2 = data.aqua.o2;
+      if (typeof data.aqua.totalFish === 'number') state.aqua.syncedTotalFish = data.aqua.totalFish;
+      if (Array.isArray(data.aqua.tankCounts)) state.aqua.syncedTankCounts = data.aqua.tankCounts;
+      if (typeof data.aqua.pellet === 'number') state.aqua.pellet = data.aqua.pellet;
+      if (typeof data.aqua.spiru === 'number') state.aqua.spiru = data.aqua.spiru;
+    }
+    const zfM = document.getElementById('zfMoney');
+    if (zfM) zfM.textContent = `${Math.round(state.money)}k`;
+  }
+
+  /* ==================== 5. SIMULATION UPDATE (REAL-TIME PLC <-> GARDEN <-> AQUA) ==================== */
+  function updateSimulation(dt) {
+    // Clock
+    state.hour += dt * 0.05;
+    if (state.hour >= 24) {
+      state.hour -= 24;
+      state.day++;
+      state.money = Math.max(0, state.money - 28);
+      pushSharedState();
+      showToast(`📅 Sang Ngày ${state.day} · Đã thanh toán hóa đơn điện nước (-28k)!`, 3200);
+    }
+
+    // PLC Scan Cycle
+    const cpuOk = state.plc.cpu === 'RUN' && !state.plc.eStop;
+    const minMoist = state.beds.reduce((m, b) => Math.min(m, b.moisture), 100);
+    const avgMoist = state.beds.reduce((s, b) => s + b.moisture, 0) / Math.max(1, state.beds.length);
+
+    if (state.plc.modes.Q05 === 'MAN' && !state.plc.eStop) {
+      state.plc.valveQ05 = true;
+    } else if (state.plc.modes.Q05 === 'AUTO' && cpuOk) {
+      if (minMoist <= state.plc.moistSp) state.plc.valveQ05 = true;
+      else if (avgMoist >= 84) state.plc.valveQ05 = false;
+    } else {
+      state.plc.valveQ05 = false;
+    }
+
+    const tk0 = state.aqua.tanks[0];
+    if (state.plc.modes.Q01 === 'MAN' && !state.plc.eStop) state.plc.bioQ01 = true;
+    else if (state.plc.modes.Q01 === 'AUTO' && cpuOk) {
+      if (tk0.nh3 >= state.plc.nh3Sp) state.plc.bioQ01 = true;
+      else if (tk0.nh3 <= 0.018) state.plc.bioQ01 = false;
+    } else state.plc.bioQ01 = false;
+
+    if (state.plc.modes.Q03 === 'MAN' && !state.plc.eStop) state.plc.airQ03 = true;
+    else if (state.plc.modes.Q03 === 'AUTO' && cpuOk) {
+      if (tk0.o2 <= state.plc.o2Sp) state.plc.airQ03 = true;
+      else if (tk0.o2 >= 8.2) state.plc.airQ03 = false;
+    } else state.plc.airQ03 = false;
+
+    // Garden Growth & Moisture
+    state.beds.forEach(b => {
+      const crop = CROPS.find(c => c.id === b.cropId) || CROPS[0];
+      if (state.plc.valveQ05) {
+        b.moisture = Math.min(98, b.moisture + dt * 7.5);
+      } else {
+        b.moisture = Math.max(15, b.moisture - dt * (state.isNight ? 0.35 : 0.72));
+      }
+      if (b.moisture > 28 && b.growth < 100) {
+        const speedMult = (b.fertilized ? 1.65 : 1.0) * (b.moisture > 55 ? 1.15 : 0.75);
+        b.growth = Math.min(100, b.growth + (crop.growPerDay / 90) * speedMult * dt);
+      }
+    });
+
+    // Aquarium Simulation (Fallback tanks)
+    state.aqua.tanks.forEach((tk, idx) => {
+      if (!tk.unlocked) return;
+      tk.dirt = Math.min(100, tk.dirt + dt * 0.12 * Math.max(0.5, tk.fishes.length * 0.25));
+      tk.nh3 = Math.max(0.006, Math.min(0.15, tk.nh3 + dt * 0.00028 * tk.fishes.length - (idx === 0 && state.plc.bioQ01 ? dt * 0.006 : 0)));
+      tk.o2 = Math.max(4.0, Math.min(9.0, tk.o2 - dt * 0.025 * tk.fishes.length + (idx === 0 && state.plc.airQ03 ? dt * 0.22 : 0.02 * dt)));
+
+      for (let i = tk.pellets.length - 1; i >= 0; i--) {
+        tk.pellets[i].ny += dt * 0.14;
+        if (tk.pellets[i].ny > 0.88) tk.pellets.splice(i, 1);
+      }
+
+      tk.fishes.forEach(f => {
+        f.phase += dt * 6;
+        let target = null;
+        if (tk.pellets.length > 0 && tk.nh3 < 0.075) target = tk.pellets[0];
+        if (target) {
+          const dx = target.nx - f.nx, dy = target.ny - f.ny;
+          const d = Math.hypot(dx, dy);
+          if (d < 0.04) {
+            tk.pellets.shift();
+            f.hunger = Math.min(100, f.hunger + 22);
+            f.cm = Math.min(28, f.cm + 0.08);
+          } else {
+            f.vx += ((dx / d) * 0.14 - f.vx) * Math.min(1, dt * 4);
+            f.vy += ((dy / d) * 0.14 - f.vy) * Math.min(1, dt * 4);
+          }
+        } else {
+          f.vy += (Math.sin(f.phase * 0.3) * 0.03 - f.vy) * dt * 2;
+          if (f.nx < 0.10) f.vx = Math.abs(f.vx) + 0.02;
+          if (f.nx > 0.90) f.vx = -Math.abs(f.vx) - 0.02;
+        }
+        f.nx = Math.max(0.08, Math.min(0.92, f.nx + f.vx * dt));
+        f.ny = Math.max(0.14, Math.min(0.84, f.ny + f.vy * dt));
+        if (Math.abs(f.vx) > 0.004) f.facing = f.vx >= 0 ? 1 : -1;
+      });
+    });
+
+    // Overworld Player Movement & Camera Follow
+    if (state.activeScreen === 'scr_walk') {
+      const p = state.player;
+      let mx = (state.keys.d || state.keys.arrowright ? 1 : 0) - (state.keys.a || state.keys.arrowleft ? 1 : 0);
+      let my = (state.keys.s || state.keys.arrowdown ? 1 : 0) - (state.keys.w || state.keys.arrowup ? 1 : 0);
+      if (mx !== 0 || my !== 0) {
+        p.tx = null; p.ty = null;
+        const mag = Math.hypot(mx, my);
+        p.x += (mx / mag) * p.speed * dt;
+        p.y += (my / mag) * p.speed * dt;
+        p.step += dt * 11;
+      } else if (p.tx !== null && p.ty !== null) {
+        const dx = p.tx - p.x, dy = p.ty - p.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 10) {
+          p.x += (dx / d) * p.speed * dt;
+          p.y += (dy / d) * p.speed * dt;
+          p.step += dt * 11;
+        } else {
+          p.tx = null; p.ty = null;
+        }
+      }
+      p.x = Math.max(70, Math.min(WORLD.w - 70, p.x));
+      p.y = Math.max(70, Math.min(WORLD.h - 70, p.y));
+
+      // Smooth Camera Follow
+      state.cam.x += (p.x - state.cam.x) * Math.min(1, dt * 6);
+      state.cam.y += (p.y - state.cam.y) * Math.min(1, dt * 6);
+
+      // Proximity to Zones & Roof Fade
+      let closest = null, bestD = 175;
+      Object.entries(ZONES).forEach(([k, z]) => {
+        const dDoor = Math.hypot(p.x - z.doorX, p.y - z.doorY);
+        const inside = p.x >= z.x - 45 && p.x <= z.x + z.w + 45 && p.y >= z.y - 45 && p.y <= z.y + z.h + 45;
+        if (z.roof) {
+          const targetA = (inside || dDoor < 140) ? 0.22 : 1.0;
+          state.roofAlphas[k] += (targetA - state.roofAlphas[k]) * Math.min(1, dt * 7);
+        }
+        if (dDoor < bestD) { bestD = dDoor; closest = z; }
+      });
+      state.nearZone = closest;
+      const pr = document.getElementById('nearZonePrompt');
+      if (closest) {
+        pr.style.display = 'flex';
+        document.getElementById('nearZoneLabel').textContent = closest.label;
+      } else {
+        pr.style.display = 'none';
+      }
+    }
+
+    // Fishing Update (Fallback)
+    if (state.activeScreen === 'scr_fish') {
+      updateFishing(dt);
+    }
+
+    // Pomodoro Timer (Fallback)
+    if (state.work.pomoRun && state.work.pomoSec > 0) {
+      state.work.pomoSec = Math.max(0, state.work.pomoSec - dt);
+      const pt = document.getElementById('wPomoTxt');
+      if (pt) {
+        const mm = String(Math.floor(state.work.pomoSec / 60)).padStart(2, '0');
+        const ss = String(Math.floor(state.work.pomoSec % 60)).padStart(2, '0');
+        pt.textContent = `${mm}:${ss}`;
+      }
+      if (state.work.pomoSec <= 0) {
+        state.work.pomoRun = false;
+        state.money += 25; addXp(25); SFX.coin(); pushSharedState();
+        showToast('🎉 Hoàn thành phiên Pomodoro! Nhận +25k lương!');
+      }
+    }
+  }
+
+  /* ==================== 6. OVERWORLD 2D RENDERER (SPACIOUS ESTATE + 6 CROPS + ROOFS) ==================== */
+  function drawDistinctCrop(g, cropId, cx, cy, growth) {
+    const s = 0.45 + (growth / 100) * 0.65;
+    g.save();
+    g.translate(cx, cy);
+    g.scale(s, s);
+    if (cropId === 'cabbage') {
+      g.fillStyle = '#15803d';
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        g.beginPath(); g.arc(Math.cos(a) * 14, Math.sin(a) * 11, 11, 0, Math.PI * 2); g.fill();
+      }
+      g.fillStyle = '#4ade80'; g.beginPath(); g.arc(0, 0, 14, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#bbf7d0'; g.beginPath(); g.arc(0, 0, 7, 0, Math.PI * 2); g.fill();
+    } else if (cropId === 'corn') {
+      g.strokeStyle = '#22c55e'; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(0, 18); g.lineTo(0, -18); g.stroke();
+      g.fillStyle = '#16a34a';
+      g.beginPath(); g.ellipse(-12, 2, 12, 4, -0.4, 0, Math.PI * 2); g.ellipse(12, -2, 12, 4, 0.4, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#facc15'; g.beginPath(); g.ellipse(0, -4, 7, 13, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#d97706'; g.fillRect(-3, -10, 2, 2); g.fillRect(2, -5, 2, 2); g.fillRect(-2, 0, 2, 2);
+    } else if (cropId === 'sweetpotato') {
+      g.strokeStyle = '#16a34a'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(-18, 6); g.quadraticCurveTo(0, -14, 18, 6); g.stroke();
+      g.fillStyle = '#22c55e'; g.beginPath(); g.arc(-10, -8, 8, 0, Math.PI * 2); g.arc(10, -8, 8, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#9333ea'; g.beginPath(); g.ellipse(0, 8, 15, 8, 0.15, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#d8b4fe'; g.beginPath(); g.ellipse(-4, 6, 5, 2.5, 0.15, 0, Math.PI * 2); g.fill();
+    } else if (cropId === 'tomato') {
+      g.fillStyle = '#15803d'; g.beginPath(); g.arc(0, -4, 17, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ef4444';
+      [[-8, -7], [8, -4], [0, 6], [-5, 5], [7, 7]].forEach(([tx, ty]) => {
+        g.beginPath(); g.arc(tx, ty, 5.2, 0, Math.PI * 2); g.fill();
+      });
+    } else if (cropId === 'carrot') {
+      g.fillStyle = '#22c55e';
+      g.beginPath(); g.ellipse(-6, -12, 4, 11, -0.35, 0, Math.PI * 2); g.ellipse(0, -14, 4, 12, 0, 0, Math.PI * 2); g.ellipse(6, -12, 4, 11, 0.35, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#f97316';
+      g.beginPath(); g.moveTo(-9, -2); g.lineTo(9, -2); g.lineTo(0, 18); g.closePath(); g.fill();
+    } else {
+      g.fillStyle = '#16a34a';
+      g.beginPath(); g.arc(-10, -4, 9, 0, Math.PI * 2); g.arc(10, -4, 9, 0, Math.PI * 2); g.arc(0, -10, 9, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#f43f5e';
+      g.beginPath(); g.arc(-6, 6, 6.5, 0, Math.PI * 2); g.arc(7, 5, 6.5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(0, -6, 3.2, 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+  }
+
+  function drawBuildingRoof(g, z, style, alpha) {
+    g.save();
+    g.fillStyle = 'rgba(0, 0, 0, 0.36)';
+    rRect(g, z.x + 16, z.y + 18, z.w, z.h, 18); g.fill();
+
+    g.fillStyle = '#112530';
+    g.strokeStyle = 'rgba(148, 226, 238, 0.35)';
+    g.lineWidth = 3;
+    rRect(g, z.x, z.y, z.w, z.h, 16); g.fill(); g.stroke();
+    g.fillStyle = '#1e3a48';
+    rRect(g, z.x + 28, z.y + 28, z.w - 56, z.h - 56, 10); g.fill();
+
+    g.globalAlpha = alpha;
+    if (style === 'solar') {
+      const rg = g.createLinearGradient(z.x, z.y, z.x, z.y + z.h);
+      rg.addColorStop(0, '#1e3a4c'); rg.addColorStop(0.5, '#2b4c60'); rg.addColorStop(1, '#142936');
+      g.fillStyle = rg;
+      rRect(g, z.x - 10, z.y - 10, z.w + 20, z.h + 20, 18); g.fill();
+      g.strokeStyle = '#f59e0b'; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(z.x - 6, z.y + z.h * 0.5); g.lineTo(z.x + z.w + 6, z.y + z.h * 0.5); g.stroke();
+      for (let i = 0; i < 3; i++) {
+        g.fillStyle = '#0c4a6e'; g.strokeStyle = '#38bdf8'; g.lineWidth = 2;
+        rRect(g, z.x + 42 + i * 165, z.y + 38, 140, 115, 6); g.fill(); g.stroke();
+      }
+    } else if (style === 'glass') {
+      const rg = g.createLinearGradient(z.x, z.y, z.x + z.w, z.y + z.h);
+      rg.addColorStop(0, '#0f3f4a'); rg.addColorStop(0.5, '#155e75'); rg.addColorStop(1, '#0c2f3a');
+      g.fillStyle = rg;
+      rRect(g, z.x - 10, z.y - 10, z.w + 20, z.h + 20, 18); g.fill();
+      g.fillStyle = 'rgba(103, 232, 249, 0.25)'; g.strokeStyle = '#67e8f9'; g.lineWidth = 2.5;
+      rRect(g, z.x + 110, z.y + 95, z.w - 220, z.h - 190, 10); g.fill(); g.stroke();
+    } else {
+      const rg = g.createLinearGradient(z.x, z.y, z.x, z.y + z.h);
+      rg.addColorStop(0, '#9a3412'); rg.addColorStop(0.5, '#c2410c'); rg.addColorStop(1, '#7c2d12');
+      g.fillStyle = rg;
+      rRect(g, z.x - 10, z.y - 10, z.w + 20, z.h + 20, 18); g.fill();
+      g.strokeStyle = '#fbbf24'; g.lineWidth = 4;
+      g.beginPath(); g.moveTo(z.x - 4, z.y + z.h * 0.5); g.lineTo(z.x + z.w + 4, z.y + z.h * 0.5); g.stroke();
+    }
+
+    g.globalAlpha = 1;
+    g.fillStyle = 'rgba(5, 16, 22, 0.88)';
+    rRect(g, z.x + 26, z.y + z.h - 54, z.w - 52, 36, 9); g.fill();
+    g.fillStyle = '#fef3c7';
+    g.font = '800 18px Inter, sans-serif';
+    g.textAlign = 'center';
+    g.fillText(z.label, z.x + z.w / 2, z.y + z.h - 30);
+    g.textAlign = 'left';
+    g.restore();
+  }
+
+  function renderWalkWorld(t) {
+    const c = document.getElementById('walkCanvas');
+    if (!c) return;
+    const g = c.getContext('2d');
+    const W = c.clientWidth || window.innerWidth;
+    const H = c.clientHeight || window.innerHeight;
+    if (W < 10 || H < 10) return;
+
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = state.isNight ? '#081814' : '#19402d';
+    g.fillRect(0, 0, W, H);
+
+    g.save();
+    g.translate(W / 2, H / 2);
+    g.scale(state.cam.zoom, state.cam.zoom);
+    g.translate(-state.cam.x, -state.cam.y);
+
+    // 1. Estate Grass Ground & Stone Walkways
+    g.fillStyle = state.isNight ? '#0c231b' : '#205239';
+    rRect(g, 40, 40, WORLD.w - 80, WORLD.h - 80, 36); g.fill();
+    g.strokeStyle = 'rgba(110, 231, 183, 0.25)'; g.lineWidth = 6; g.stroke();
+
+    // Stone paths linking all 5 zones
+    g.fillStyle = state.isNight ? '#1f2e33' : '#4a5a58';
+    rRect(g, 120, 815, 2560, 72, 16); g.fill();
+    rRect(g, 1345, 760, 90, 780, 16); g.fill();
+
+    // 2. Irrigation Pipe from PLC Building -> Garden Beds
+    g.strokeStyle = state.plc.valveQ05 ? '#22d3ee' : '#334e59';
+    g.lineWidth = 10;
+    g.beginPath();
+    g.moveTo(ZONES.plc.x + ZONES.plc.w, ZONES.plc.y + 90);
+    g.lineTo(800, ZONES.plc.y + 90);
+    g.lineTo(800, 960);
+    g.lineTo(2020, 960);
+    g.stroke();
+    if (state.plc.valveQ05) {
+      g.strokeStyle = '#e0f2fe'; g.lineWidth = 3.5;
+      g.setLineDash([12, 14]); g.lineDashOffset = -t * 70;
+      g.stroke(); g.setLineDash([]);
+    }
+
+    // 3. Fishing Pond Zone
+    const zp = ZONES.pond;
+    const pg = g.createLinearGradient(zp.x, zp.y, zp.x, zp.y + zp.h);
+    pg.addColorStop(0, state.isNight ? '#0a2936' : '#146273');
+    pg.addColorStop(1, state.isNight ? '#061a24' : '#0c3f4d');
+    g.fillStyle = pg; g.strokeStyle = '#38bdf8'; g.lineWidth = 5;
+    rRect(g, zp.x, zp.y, zp.w, zp.h, 48); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(224, 248, 255, 0.28)'; g.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      const rr = 14 + ((t * 16 + i * 24) % 52);
+      g.beginPath(); g.ellipse(zp.x + 280 + i * 210, zp.y + 240 + (i % 2) * 160, rr, rr * 0.45, 0, 0, Math.PI * 2); g.stroke();
+    }
+    g.fillStyle = '#785032'; rRect(g, zp.doorX - 80, zp.y + zp.h - 48, 160, 76, 8); g.fill();
+    g.fillStyle = 'rgba(5,16,22,0.82)'; rRect(g, zp.x + 36, zp.y + 32, 340, 44, 10); g.fill();
+    g.fillStyle = '#67e8f9'; g.font = '800 20px Inter, sans-serif'; g.fillText(zp.label, zp.x + 54, zp.y + 61);
+
+    // 4. Aquarium Greenhouse Zone
+    const za = ZONES.aqua;
+    g.fillStyle = state.isNight ? '#0b222c' : '#123846';
+    g.strokeStyle = '#22d3ee'; g.lineWidth = 4;
+    rRect(g, za.x, za.y, za.w, za.h, 24); g.fill(); g.stroke();
+    for (let i = 0; i < 4; i++) {
+      const unlocked = state.aqua.tanks[i].unlocked;
+      const bx = za.x + 48 + (i % 2) * 515;
+      const by = za.y + 92 + Math.floor(i / 2) * 245;
+      const fCnt = (Array.isArray(state.aqua.syncedTankCounts) && typeof state.aqua.syncedTankCounts[i] === 'number')
+        ? state.aqua.syncedTankCounts[i]
+        : state.aqua.tanks[i].fishes.length;
+      g.fillStyle = unlocked ? '#0e7490' : '#1e293b';
+      g.strokeStyle = unlocked ? '#67e8f9' : '#475569'; g.lineWidth = 3;
+      rRect(g, bx, by, 470, 210, 14); g.fill(); g.stroke();
+      g.fillStyle = unlocked ? '#e0f2fe' : '#94a3b8';
+      g.font = '700 18px Inter, sans-serif';
+      g.fillText(unlocked ? `${state.aqua.tanks[i].name} (${fCnt} cá)` : `🔒 Bể #${i + 1} (Chưa mở)`, bx + 20, by + 40);
+    }
+    g.fillStyle = '#67e8f9'; g.font = '800 20px Inter, sans-serif'; g.fillText(za.label, za.x + 36, za.y + 52);
+
+    // 5. Hydroponic Garden Beds (6 -> 12 -> 18)
+    state.beds.forEach(b => {
+      const crop = CROPS.find(cr => cr.id === b.cropId) || CROPS[0];
+      g.fillStyle = b.moisture < 42 ? '#5c4028' : '#3b2b1e';
+      g.strokeStyle = b.growth >= 100 ? '#facc15' : '#34d399';
+      g.lineWidth = b.growth >= 100 ? 4 : 2.5;
+      rRect(g, b.x, b.y, b.w, b.h, 14); g.fill(); g.stroke();
+
+      drawDistinctCrop(g, b.cropId, b.x + 46,  b.y + 76, b.growth);
+      drawDistinctCrop(g, b.cropId, b.x + 95,  b.y + 68, b.growth);
+      drawDistinctCrop(g, b.cropId, b.x + 144, b.y + 76, b.growth);
+
+      if (state.plc.valveQ05) {
+        g.fillStyle = 'rgba(56, 189, 248, 0.72)';
+        for (let d = 0; d < 6; d++) {
+          const sx = b.x + 28 + d * 26 + Math.sin(t * 10 + d) * 4;
+          const sy = b.y + 30 + ((t * 50 + d * 17) % 85);
+          g.beginPath(); g.arc(sx, sy, 3.2, 0, Math.PI * 2); g.fill();
+        }
+      }
+
+      g.fillStyle = 'rgba(5, 16, 22, 0.85)';
+      rRect(g, b.x + 8, b.y + b.h - 46, b.w - 16, 38, 8); g.fill();
+      g.fillStyle = '#e0f2fe'; g.font = '700 13px Inter, sans-serif';
+      g.fillText(`${crop.icon} ${crop.name}`, b.x + 14, b.y + b.h - 28);
+      g.fillStyle = b.growth >= 100 ? '#fde047' : '#6ee7b7'; g.font = '700 11.5px monospace';
+      g.fillText(b.growth >= 100 ? '✨ THU HOẠCH NGAY!' : `Lớn ${Math.round(b.growth)}% · Ẩm ${Math.round(b.moisture)}%`, b.x + 14, b.y + b.h - 13);
+    });
+
+    // 6. Roofed Buildings (PLC, Workspace, Shop)
+    drawBuildingRoof(g, ZONES.plc,  'solar', state.roofAlphas.plc);
+    drawBuildingRoof(g, ZONES.work, 'glass', state.roofAlphas.work);
+    drawBuildingRoof(g, ZONES.shop, 'tile',  state.roofAlphas.shop);
+
+    // 7. Player Character
+    const p = state.player;
+    const bob = Math.abs(Math.sin(p.step)) * 4;
+    g.fillStyle = 'rgba(0,0,0,0.38)';
+    g.beginPath(); g.ellipse(p.x, p.y + 16, 18, 8, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#0ea5e9';
+    rRect(g, p.x - 14, p.y - 12 - bob, 28, 26, 9); g.fill();
+    drawPlayerHead(g, p.x, p.y - 26 - bob, 17);
+
+    g.restore();
+
+    renderMinimap();
+  }
+
+  function renderMinimap() {
+    const mc = document.getElementById('minimapCanvas');
+    if (!mc) return;
+    const mg = mc.getContext('2d');
+    const mw = mc.width, mh = mc.height;
+    const sx = mw / WORLD.w, sy = mh / WORLD.h;
+    mg.fillStyle = '#0a1f1b'; mg.fillRect(0, 0, mw, mh);
+
+    const drawZ = (z, col) => { mg.fillStyle = col; mg.fillRect(z.x * sx, z.y * sy, z.w * sx, z.h * sy); };
+    drawZ(ZONES.pond, '#0284c7');
+    drawZ(ZONES.aqua, '#06b6d4');
+    drawZ(ZONES.plc,  '#f59e0b');
+    drawZ(ZONES.work, '#10b981');
+    drawZ(ZONES.shop, '#c2410c');
+
+    mg.fillStyle = '#4ade80';
+    state.beds.forEach(b => mg.fillRect(b.x * sx, b.y * sy, b.w * sx, b.h * sy));
+
+    mg.fillStyle = '#fde047';
+    mg.beginPath(); mg.arc(state.player.x * sx, state.player.y * sy, 3.5, 0, Math.PI * 2); mg.fill();
+  }
+
+  document.getElementById('walkCanvas').addEventListener('click', e => {
+    const c = e.target;
+    const r = c.getBoundingClientRect();
+    const wx = (e.clientX - r.left - r.width / 2) / state.cam.zoom + state.cam.x;
+    const wy = (e.clientY - r.top - r.height / 2) / state.cam.zoom + state.cam.y;
+
+    for (let i = 0; i < state.beds.length; i++) {
+      const b = state.beds[i];
+      if (wx >= b.x && wx <= b.x + b.w && wy >= b.y && wy <= b.y + b.h) {
+        openBedModal(i);
+        return;
+      }
+    }
+    for (const z of Object.values(ZONES)) {
+      if (wx >= z.x && wx <= z.x + z.w && wy >= z.y && wy <= z.y + z.h) {
+        if (z.id === 'modalShop') openModal('modalShop');
+        else enterScreen(z.id);
+        return;
+      }
+    }
+    state.player.tx = wx;
+    state.player.ty = wy;
+  });
+
+  document.getElementById('minimapCanvas').addEventListener('click', e => {
+    const r = e.target.getBoundingClientRect();
+    state.player.tx = ((e.clientX - r.left) / r.width) * WORLD.w;
+    state.player.ty = ((e.clientY - r.top) / r.height) * WORLD.h;
+  });
+
+  /* ==================== 6B. CUSTOM FACE AVATAR HELPERS ==================== */
+  function drawPlayerHead(g, cx, cy, r) {
+    g.save();
+    g.translate(cx, cy);
+
+    g.save();
+    g.beginPath();
+    g.arc(0, 0, r, 0, Math.PI * 2);
+    g.closePath();
+    g.clip();
+
+    if (state.avatar.img) {
+      const img = state.avatar.img;
+      const baseScale = Math.max((r * 2) / img.width, (r * 2) / img.height);
+      const scale = baseScale * state.avatar.zoom;
+      const dw = img.width * scale;
+      const dh = img.height * scale;
+      const ox = (state.avatar.offX / 100) * r * 1.4;
+      const oy = (state.avatar.offY / 100) * r * 1.4;
+      g.drawImage(img, -dw / 2 + ox, -dh / 2 + oy, dw, dh);
+    } else {
+      g.fillStyle = '#f3cfb3';
+      g.fillRect(-r, -r, r * 2, r * 2);
+      g.fillStyle = '#0f172a';
+      g.beginPath();
+      g.arc(-r * 0.28, -r * 0.05, r * 0.11, 0, Math.PI * 2);
+      g.arc(r * 0.28, -r * 0.05, r * 0.11, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = '#7c2d12';
+      g.lineWidth = Math.max(1.2, r * 0.09);
+      g.beginPath();
+      g.arc(0, r * 0.18, r * 0.24, 0.2, Math.PI - 0.2);
+      g.stroke();
+    }
+    g.restore();
+
+    g.strokeStyle = state.avatar.img ? '#67e8f9' : 'rgba(15, 23, 42, 0.65)';
+    g.lineWidth = Math.max(1.4, r * 0.09);
+    g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke();
+
+    if (state.avatar.showCap) {
+      g.fillStyle = '#10b981';
+      g.beginPath();
+      g.arc(0, -r * 0.22, r * 1.02, Math.PI * 1.08, Math.PI * 1.92);
+      g.closePath();
+      g.fill();
+      g.fillStyle = '#047857';
+      g.beginPath();
+      g.ellipse(r * 0.45, -r * 0.46, r * 0.66, r * 0.18, 0.08, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+  }
+
+  function renderAvatarPreview() {
+    const c = document.getElementById('avatarPreviewCanvas');
+    if (!c) return;
+    const g = c.getContext('2d');
+    const w = c.width, h = c.height;
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = '#0ea5e9';
+    g.beginPath();
+    g.ellipse(w / 2, h + 12, 60, 42, 0, Math.PI, 0);
+    g.fill();
+    drawPlayerHead(g, w / 2, h * 0.52, 48);
+  }
+
+  function saveAvatarPrefs() {
+    try {
+      if (window.localStorage) {
+        const prev = JSON.parse(localStorage.getItem('aqualogic_angler_prefs') || '{}') || {};
+        localStorage.setItem('aqualogic_angler_prefs', JSON.stringify(Object.assign(prev, {
+          zoom: state.avatar.zoom,
+          offX: state.avatar.offX,
+          offY: state.avatar.offY,
+          showCap: state.avatar.showCap
+        })));
+      }
+    } catch (e) {}
+  }
+
+  function loadSavedAvatar() {
+    try {
+      if (!window.localStorage) return;
+      const prefs = JSON.parse(localStorage.getItem('aqualogic_angler_prefs') || 'null');
+      if (prefs) {
+        if (typeof prefs.zoom === 'number') state.avatar.zoom = prefs.zoom;
+        if (typeof prefs.offX === 'number') state.avatar.offX = prefs.offX;
+        if (typeof prefs.offY === 'number') state.avatar.offY = prefs.offY;
+        if (typeof prefs.showCap === 'boolean') state.avatar.showCap = prefs.showCap;
+      }
+      const savedUrl = localStorage.getItem('aqualogic_angler_face');
+      if (savedUrl) {
+        const img = new Image();
+        img.onload = () => { state.avatar.img = img; renderAvatarPreview(); };
+        img.src = savedUrl;
+      } else {
+        state.avatar.img = null;
+      }
+    } catch (e) {}
+  }
+
+  window.updateAvatarPref = function(key, val) {
+    state.avatar[key] = val;
+    saveAvatarPrefs();
+    renderAvatarPreview();
+  };
+
+  window.handleFaceUpload = function(e) {
+    try {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (!file.type || !file.type.startsWith('image/')) {
+        showToast('⚠ Vui lòng chọn tệp hình ảnh (JPG, PNG, WEBP)!');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 256;
+          const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const cw = Math.max(1, Math.round(img.width * ratio));
+          const ch = Math.max(1, Math.round(img.height * ratio));
+          const tmp = document.createElement('canvas');
+          tmp.width = cw; tmp.height = ch;
+          tmp.getContext('2d').drawImage(img, 0, 0, cw, ch);
+          const cleanUrl = tmp.toDataURL('image/jpeg', 0.86);
+
+          const finalImg = new Image();
+          finalImg.onload = () => {
+            state.avatar.img = finalImg;
+            state.avatar.zoom = 1.25;
+            state.avatar.offX = 0;
+            state.avatar.offY = 0;
+            document.getElementById('rngFaceZoom').value = 125;
+            document.getElementById('rngFaceOffX').value = 0;
+            document.getElementById('rngFaceOffY').value = 0;
+            try { if (window.localStorage) localStorage.setItem('aqualogic_angler_face', cleanUrl); } catch (err) {}
+            saveAvatarPrefs();
+            renderAvatarPreview();
+            SFX.coin();
+            showToast('📸 Đã ghép mặt bạn lên nhân vật thành công!', 2600);
+          };
+          finalImg.src = cleanUrl;
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    } catch (err) {
+      showToast('⚠ Không thể đọc ảnh vừa chọn, hãy thử ảnh khác.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  window.clearFacePhoto = function() {
+    state.avatar.img = null;
+    try { if (window.localStorage) localStorage.removeItem('aqualogic_angler_face'); } catch (e) {}
+    renderAvatarPreview();
+    SFX.click();
+    showToast('🗑 Đã xóa ảnh mặt — trở về nhân vật mặc định.');
+  };
+
+  /* ==================== 7. NAVIGATION, MODULE HOST & MODALS ==================== */
+  function openBuiltInScreen(scrId) {
+    state.activeScreen = scrId;
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === scrId));
+    setTimeout(() => {
+      resizeAllCanvases();
+      if (scrId === 'scr_plc') renderPlcRungsUi();
+      if (scrId === 'scr_work') renderWorkBody();
+      syncAllHuds();
+    }, 15);
+  }
+
+  window.enterScreen = function(scrId) {
+    SFX.click();
+    closeModals();
+    pushSharedState();
+
+    // Open full GitHub Pages module inside fullscreen iframe when available
+    if (MODULE_FILES[scrId]) {
+      const mod = MODULE_FILES[scrId];
+      pendingFallbackScreen = scrId;
+      iframeHandshakeOk = false;
+      const frame = document.getElementById('zoneIframe');
+      const fbBtn = document.getElementById('btnFallbackBuiltIn');
+      document.getElementById('zoneFrameTitle').textContent = mod.title;
+      document.getElementById('zfMoney').textContent = `${Math.round(state.money)}k`;
+      fbBtn.style.display = 'none';
+
+      state.activeScreen = 'zoneFrameScreen';
+      document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'zoneFrameScreen'));
+      frame.src = mod.file;
+
+      clearTimeout(iframeHandshakeTimer);
+      iframeHandshakeTimer = setTimeout(() => {
+        if (!iframeHandshakeOk && state.activeScreen === 'zoneFrameScreen') {
+          fbBtn.style.display = 'inline-flex';
+          showToast('💡 Đang mở đơn lẻ chưa thấy tệp phụ cùng thư mục — bấm "⚡ Mở bản tích hợp nhanh" hoặc đặt chung 5 file lên GitHub Pages!', 4200);
+        }
+      }, 1500);
+      return;
+    }
+
+    openBuiltInScreen(scrId);
+  };
+
+  window.openFallbackBuiltIn = function() {
+    if (!pendingFallbackScreen) return;
+    clearTimeout(iframeHandshakeTimer);
+    const frame = document.getElementById('zoneIframe');
+    if (frame) frame.src = 'about:blank';
+    openBuiltInScreen(pendingFallbackScreen);
+  };
+
+  window.closeFullModule = function() {
+    SFX.click();
+    clearTimeout(iframeHandshakeTimer);
+    pullSharedState();
+    loadSavedAvatar();
+    const frame = document.getElementById('zoneIframe');
+    if (frame) frame.src = 'about:blank';
+    openBuiltInScreen('scr_walk');
+    showToast('🌿 Đã quay về Sân Tổng & đồng bộ dữ liệu!', 1800);
+  };
+
+  window.addEventListener('message', ev => {
+    const msg = ev && ev.data;
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'AQUALOGIC_READY') {
+      iframeHandshakeOk = true;
+      clearTimeout(iframeHandshakeTimer);
+      const fbBtn = document.getElementById('btnFallbackBuiltIn');
+      if (fbBtn) fbBtn.style.display = 'none';
+    } else if (msg.type === 'AQUALOGIC_BACK') {
+      closeFullModule();
+    } else if (msg.type === 'AQUALOGIC_SYNC') {
+      pullSharedState();
+      syncAllHuds();
+    }
+  });
+
+  window.addEventListener('storage', ev => {
+    if (ev.key === SHARED_KEY) {
+      pullSharedState();
+      syncAllHuds();
+    }
+    if (ev.key === 'aqualogic_angler_face' || ev.key === 'aqualogic_angler_prefs') {
+      loadSavedAvatar();
+    }
+  });
+
+  window.enterNearZone = function() {
+    if (!state.nearZone) return;
+    if (state.nearZone.id === 'modalShop') openModal('modalShop');
+    else enterScreen(state.nearZone.id);
+  };
+
+  window.walkToGarden = function() {
+    SFX.click();
+    state.player.tx = 1380;
+    state.player.ty = 960;
+    showToast('🌱 Nhân vật đang đi ra khu vườn rau trung tâm!');
+  };
+
+  window.zoomWalk = function(delta) {
+    SFX.click();
+    state.cam.zoom = Math.max(0.46, Math.min(1.45, Number((state.cam.zoom + delta).toFixed(2))));
+    document.getElementById('uiZoomPct').textContent = `${Math.round(state.cam.zoom * 100)}%`;
+  };
+
+  window.toggleOverworldHud = function() {
+    SFX.click();
+    state.hudHidden = !state.hudHidden;
+    ['walkTopBar', 'walkBottomDock', 'minimapWrap'].forEach(id => {
+      document.getElementById(id).classList.toggle('hud-hidden', state.hudHidden);
+    });
+    document.getElementById('btnShowHud').classList.toggle('show', state.hudHidden);
+  };
+
+  window.toggleGardenPlcAuto = function() {
+    SFX.click();
+    state.plc.autoGarden = !state.plc.autoGarden;
+    state.plc.modes.Q05 = state.plc.autoGarden ? 'AUTO' : 'OFF';
+    pushSharedState();
+    syncAllHuds();
+    showToast(state.plc.autoGarden ? '⚡ Đã BẬT PLC tự tưới vườn rau!' : '⏸ Đã TẮT PLC tự tưới vườn rau.');
+  };
+
+  window.expandGarden = function() {
+    if (state.bedSlots >= 18) { showToast('🌱 Vườn đã mở rộng tối đa 18 luống!'); return; }
+    const cost = state.bedSlots === 6 ? 160 : 280;
+    if (state.money < cost) { showToast(`💰 Cần ${cost}k để mở thêm 6 luống rau!`); return; }
+    state.money -= cost;
+    state.bedSlots += 6;
+    createGardenBeds(state.bedSlots);
+    pushSharedState();
+    SFX.coin(); syncAllHuds();
+    showToast(`🌱 Đã mở rộng vườn lên ${state.bedSlots} luống rau!`, 2600);
+  };
+
+  window.advanceSixHours = function() {
+    SFX.click();
+    state.hour += 6;
+    if (state.hour >= 24) { state.hour -= 24; state.day++; }
+    state.beds.forEach(b => {
+      if (b.moisture > 25) b.growth = Math.min(100, b.growth + 22);
+      b.moisture = Math.max(25, b.moisture - 16);
+    });
+    pushSharedState();
+    syncAllHuds();
+    showToast('⏩ Đã tua nhanh +6 giờ — Kiểm tra độ ẩm vườn & cá cảnh!');
+  };
+
+  window.toggleDayNight = function() {
+    SFX.click();
+    state.isNight = !state.isNight;
+    document.getElementById('btnDayNight').textContent = state.isNight ? '🌙 Đêm' : '☀ Ngày';
+  };
+
+  window.closeModals = function() {
+    document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open'));
+  };
+
+  function openBedModal(idx) {
+    SFX.click();
+    state.selectedBedIdx = idx;
+    const b = state.beds[idx];
+    const crop = CROPS.find(c => c.id === b.cropId) || CROPS[0];
+    document.getElementById('bedModalTitle').textContent = `${crop.icon} Luống #${idx + 1} · ${crop.name}`;
+    document.getElementById('bedModalBody').innerHTML = `
+      <div class="card" style="font-size:12px;line-height:1.6">
+        <div>Sinh trưởng: <b class="c-emerald mono">${Math.round(b.growth)}%</b> · Độ ẩm: <b class="c-cyan mono">${Math.round(b.moisture)}%</b></div>
+        <div class="c-dim">Công dụng: ${crop.use}</div>
+      </div>
+      <div class="row-between" style="margin-top:8px">
+        <button class="btn btn-cyan" onclick="waterBedManual(${idx})">💧 Tưới tay (+35%)</button>
+        <button class="btn btn-amber" onclick="fertilizeBed(${idx})">🧪 Bón phân (Còn ${state.fertilizer})</button>
+        <button class="btn btn-emerald" ${b.growth < 100 ? 'disabled' : ''} onclick="harvestBed(${idx})">🧺 Thu hoạch</button>
+      </div>
+      <div class="card" style="margin-top:8px">
+        <b class="c-cyan" style="font-size:11.5px">🌱 Đổi giống cây cho luống này:</b>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
+          ${CROPS.map(c => `<button class="btn btn-sm ${c.id === b.cropId ? 'btn-active' : ''}" onclick="replantBed(${idx},'${c.id}')">${c.icon} ${c.name}</button>`).join('')}
+        </div>
+      </div>
+    `;
+    document.getElementById('modalBed').classList.add('open');
+  }
+
+  window.waterBedManual = function(idx) {
+    state.beds[idx].moisture = Math.min(100, state.beds[idx].moisture + 35);
+    pushSharedState();
+    SFX.plop(); openBedModal(idx); showToast('💧 Đã tưới ẩm cho luống rau!');
+  };
+  window.fertilizeBed = function(idx) {
+    if (state.fertilizer <= 0) { showToast('🧪 Hết phân bón — hãy mua tại Quầy Vật Tư!'); return; }
+    state.fertilizer--;
+    state.beds[idx].fertilized = true;
+    state.beds[idx].growth = Math.min(100, state.beds[idx].growth + 18);
+    SFX.coin(); openBedModal(idx); showToast('🧪 Đã bón phân hữu cơ (+18% sinh trưởng)!');
+  };
+  window.harvestBed = function(idx) {
+    const b = state.beds[idx];
+    if (b.growth < 100) return;
+    const crop = CROPS.find(c => c.id === b.cropId) || CROPS[0];
+    state.inv[b.cropId] = (state.inv[b.cropId] || 0) + 2;
+    b.growth = 10; b.fertilized = false;
+    SFX.coin(); addXp(15); pushSharedState(); syncAllHuds(); closeModals();
+    showToast(`🧺 Thu hoạch +2 ${crop.icon} ${crop.name} vào kho dùng chung!`, 2600);
+  };
+  window.replantBed = function(idx, cropId) {
+    state.beds[idx].cropId = cropId;
+    state.beds[idx].growth = 15;
+    SFX.click(); openBedModal(idx);
+  };
+
+  function renderInvModal() {
+    document.getElementById('invGrid').innerHTML = CROPS.map(c => {
+      const cnt = state.inv[c.id] || 0;
+      return `
+        <div class="card row-between">
+          <div>
+            <b>${c.icon} ${c.name} <span class="c-cyan mono">×${cnt}</span></b>
+            <div class="c-dim" style="font-size:11px">${c.use}</div>
+          </div>
+          <button class="btn btn-amber btn-sm" ${cnt <= 0 ? 'disabled' : ''} onclick="sellInvCrop('${c.id}',${c.sell})">Bán 1 (+${c.sell}k)</button>
+        </div>`;
+    }).join('');
+  }
+  window.sellInvCrop = function(cid, price) {
+    if ((state.inv[cid] || 0) <= 0) return;
+    state.inv[cid]--; state.money += price;
+    pushSharedState(); SFX.coin(); syncAllHuds(); renderInvModal();
+  };
+
+  function renderTrophyModal() {
+    pullSharedState();
+    document.getElementById('trophyGrid').innerHTML = FISH_SPECIES.map(sp => {
+      const rec = state.trophies[sp.id];
+      return `
+        <div class="card">
+          <div class="row-between">
+            <b class="c-amber">🐟 ${sp.name}</b>
+            <span class="tag ${rec ? 'tag-green' : 'tag-cyan'} mono">${rec ? `${rec.kg.toFixed(2)} kg` : 'Chưa câu'}</span>
+          </div>
+          <div class="c-dim" style="font-size:11px;margin-top:4px">${rec ? `Đã câu lúc Ngày ${rec.day} bằng ${rec.bait}` : `Size hồ: ${sp.minKg}–${sp.maxKg} kg`}</div>
+        </div>`;
+    }).join('');
+  }
+
+  window.shopBuy = function(kind, cost) {
+    if (state.money < cost) { showToast(`💰 Không đủ ${cost}k!`); return; }
+    state.money -= cost;
+    if (kind === 'fert') state.fertilizer += 5;
+    if (kind === 'pellet') state.aqua.pellet += 20;
+    if (kind === 'spiru') state.aqua.spiru += 15;
+    if (kind === 'bait') { state.fish.baitCount += 25; state.fish.groundCount += 10; }
+    pushSharedState();
+    SFX.coin(); syncAllHuds();
+    showToast('✅ Mua vật tư thành công!');
+  };
+
+  window.openModal = function(id) {
+    closeModals();
+    document.getElementById(id).classList.add('open');
+    if (id === 'modalInventory') renderInvModal();
+    if (id === 'modalTrophy') renderTrophyModal();
+    if (id === 'modalBaitMix') renderBaitMixModal();
+    if (id === 'modalJpOrders') renderJpOrdersModal();
+    if (id === 'modalAvatar') {
+      document.getElementById('rngFaceZoom').value = Math.round(state.avatar.zoom * 100);
+      document.getElementById('rngFaceOffX').value = state.avatar.offX;
+      document.getElementById('rngFaceOffY').value = state.avatar.offY;
+      document.getElementById('chkFaceCap').checked = state.avatar.showCap;
+      renderAvatarPreview();
+    }
+  };
+
+  /* ==================== 8. SCREEN 2: KHU CÂU ĐÀI (BẢN DỰ PHÒNG) ==================== */
+  window.cycleFishWeather = function() {
+    SFX.click();
+    state.fish.weatherIdx = (state.fish.weatherIdx + 1) % FISH_WEATHERS.length;
+    syncAllHuds();
+  };
+
+  window.fishThrowGroundbait = function() {
+    if (state.fish.groundCount <= 0) { showToast('🎯 Hết mồi xả — mua thêm ở Quầy Vật Tư!'); return; }
+    state.fish.groundCount--;
+    state.fish.nestPct = Math.min(100, state.fish.nestPct + 25);
+    SFX.plop(); syncAllHuds();
+    showToast(`🎯 Đã xả ổ (${state.fish.nestPct}%) — Cá đang kéo vào ổ!`);
+  };
+
+  window.fishRetrieve = function() {
+    state.fish.phase = 'IDLE';
+    state.fish.biteWin = false;
+    SFX.click(); syncAllHuds();
+  };
+
+  window.fishPrimaryAction = function() {
+    const f = state.fish;
+    if (f.phase === 'IDLE') {
+      if (f.baitCount <= 0) { showToast('🥣 Hết mồi câu — hãy phối mồi từ nông sản vườn!'); return; }
+      f.baitCount--;
+      f.phase = 'WAITING';
+      f.t = 0;
+      f.biteTimer = Math.max(1.8, 4.5 - (f.nestPct / 100) * 2.0);
+      SFX.plop(); syncAllHuds();
+    } else if (f.phase === 'WAITING' || f.phase === 'BITE') {
+      if (f.phase === 'BITE' && f.biteWin) {
+        const sp = FISH_SPECIES[Math.floor(Math.random() * FISH_SPECIES.length)];
+        f.hookedSpecies = sp;
+        f.phase = 'FIGHT';
+        f.fightProg = 35;
+        SFX.coin();
+        showToast(`🔥 DÍNH HÀNG ${sp.name}! Bấm liên tục Space / Giật để bo cá vào vợt!`);
+      } else {
+        f.phase = 'IDLE';
+        SFX.err();
+        showToast('💨 Giật trượt — chờ phao dập mạnh hẳn rồi hãy giật!');
+      }
+      syncAllHuds();
+    } else if (f.phase === 'FIGHT') {
+      f.fightProg += 22;
+      SFX.click();
+      if (f.fightProg >= 100) {
+        const sp = f.hookedSpecies || FISH_SPECIES[0];
+        const kg = Number((sp.minKg + Math.random() * (sp.maxKg - sp.minKg)).toFixed(2));
+        const val = Math.round(kg * sp.price);
+        f.keepnet.push({ species: sp, kg, val });
+        if (!state.trophies[sp.id] || kg > state.trophies[sp.id].kg) {
+          state.trophies[sp.id] = { kg, day: state.day, bait: f.baitName };
+        }
+        f.phase = 'IDLE';
+        addXp(20); pushSharedState(); SFX.coin(); syncAllHuds();
+        showToast(`🥅 VỚT THÀNH CÔNG ${sp.name} (${kg} kg · +${val}k) vào rọng!`, 3000);
+      }
+    }
+  };
+
+  window.sellFishKeepnet = function() {
+    if (!state.fish.keepnet.length) { showToast('🧺 Rọng đang trống!'); return; }
+    const total = state.fish.keepnet.reduce((s, c) => s + c.val, 0);
+    const cnt = state.fish.keepnet.length;
+    state.money += total; state.fish.keepnet = [];
+    pushSharedState(); SFX.coin(); syncAllHuds();
+    showToast(`💰 Đã bán ${cnt} con cá trong rọng thu về +${total}k!`);
+  };
+
+  function renderBaitMixModal() {
+    document.getElementById('baitMixBody').innerHTML = `
+      <div class="card row-between">
+        <div><b>🌽 Bài Mồi Chép/Trắm 5★ (Dùng 1 Ngô Vàng)</b><div class="c-dim" style="font-size:11px">Kho hiện có: ${state.inv.corn || 0} Ngô · Tặng +25 viên câu 5★</div></div>
+        <button class="btn btn-emerald" ${(state.inv.corn || 0) <= 0 ? 'disabled' : ''} onclick="craftGardenBait('corn','Ngô Ngọt 5★')">Trộn mồi</button>
+      </div>
+      <div class="card row-between">
+        <div><b>🍠 Bài Mồi Khoai Mật 5★ (Dùng 1 Khoai Tím)</b><div class="c-dim" style="font-size:11px">Kho hiện có: ${state.inv.sweetpotato || 0} Khoai · Tặng +25 viên câu 5★</div></div>
+        <button class="btn btn-emerald" ${(state.inv.sweetpotato || 0) <= 0 ? 'disabled' : ''} onclick="craftGardenBait('sweetpotato','Khoai Mật 5★')">Trộn mồi</button>
+      </div>
+      <div class="card row-between">
+        <div><b>🍓 Bài Mồi Dâu Thảo Mộc 5★ (Dùng 1 Dâu Tây)</b><div class="c-dim" style="font-size:11px">Kho hiện có: ${state.inv.strawberry || 0} Dâu · Tặng +30 viên câu 5★</div></div>
+        <button class="btn btn-emerald" ${(state.inv.strawberry || 0) <= 0 ? 'disabled' : ''} onclick="craftGardenBait('strawberry','Dâu Thảo Mộc 5★')">Trộn mồi</button>
+      </div>
+    `;
+  }
+  window.craftGardenBait = function(cid, label) {
+    if ((state.inv[cid] || 0) <= 0) return;
+    state.inv[cid]--;
+    state.fish.baitCount += cid === 'strawberry' ? 30 : 25;
+    state.fish.baitStars = 5;
+    state.fish.baitName = label;
+    pushSharedState(); SFX.coin(); syncAllHuds(); renderBaitMixModal();
+    showToast(`🥣 Đã phối thành công chậu mồi ${label}!`);
+  };
+
+  function updateFishing(dt) {
+    const f = state.fish;
+    f.t += dt;
+    if (f.phase === 'WAITING') {
+      f.floatNotch = 2.0 + Math.sin(f.t * 3.2) * 0.08;
+      f.biteTimer -= dt;
+      if (f.biteTimer <= 0) { f.phase = 'BITE'; f.t = 0; f.biteWin = true; }
+    } else if (f.phase === 'BITE') {
+      f.floatNotch = f.t < 0.5 ? 2.0 - f.t * 0.8 : f.t < 2.2 ? 0.2 : 1.5;
+      f.biteWin = (f.t >= 0.45 && f.t <= 2.35);
+      if (f.t > 2.8) { f.phase = 'WAITING'; f.biteTimer = 3.5; f.biteWin = false; }
+    } else if (f.phase === 'FIGHT') {
+      f.fightProg = Math.max(5, f.fightProg - dt * 14);
+    }
+    document.getElementById('fStageTxt').textContent = f.phase === 'BITE' ? '⚡ CÓ NHỊP!' : f.phase === 'FIGHT' ? '🔥 BO CÁ!' : f.phase === 'WAITING' ? 'Đứng phao' : 'Trên tay';
+    document.getElementById('fNotchTxt').textContent = `${f.floatNotch.toFixed(1)} nấc`;
+  }
+
+  function renderFishingScene(t) {
+    const c = document.getElementById('fishCanvas');
+    const g = c.getContext('2d');
+    const W = c.clientWidth, H = c.clientHeight;
+    if (W < 10 || H < 10) return;
+    const waterY = H * 0.44, bedY = H * 0.78;
+
+    const sg = g.createLinearGradient(0, 0, 0, waterY);
+    sg.addColorStop(0, '#38636d'); sg.addColorStop(1, '#b8cec8');
+    g.fillStyle = sg; g.fillRect(0, 0, W, waterY);
+    g.fillStyle = '#2d4f52';
+    g.beginPath(); g.moveTo(0, waterY); g.lineTo(W * 0.28, waterY - 85); g.lineTo(W * 0.62, waterY - 45); g.lineTo(W, waterY - 95); g.lineTo(W, waterY); g.fill();
+
+    const wg = g.createLinearGradient(0, waterY, 0, bedY);
+    wg.addColorStop(0, '#2c6866'); wg.addColorStop(1, '#102c30');
+    g.fillStyle = wg; g.fillRect(0, waterY, W, bedY - waterY);
+    g.fillStyle = '#3d3022'; g.fillRect(0, bedY, W, H - bedY);
+
+    g.fillStyle = '#38443d'; g.fillRect(0, waterY - 22, 118, H - waterY + 22);
+    g.fillStyle = '#0ea5e9'; rRect(g, 52, waterY - 48, 24, 28, 6); g.fill();
+    drawPlayerHead(g, 64, waterY - 62, 15);
+
+    const fx = W * 0.56, rodTipX = 285, rodTipY = waterY - 92 + (state.fish.phase === 'FIGHT' ? 42 : 0);
+    g.strokeStyle = '#e2e8f0'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(74, waterY - 38); g.quadraticCurveTo(185, waterY - 95, rodTipX, rodTipY); g.stroke();
+    if (state.fish.phase !== 'IDLE') {
+      g.strokeStyle = 'rgba(224, 248, 255, 0.7)'; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(rodTipX, rodTipY); g.lineTo(fx, waterY); g.lineTo(fx, bedY - 12); g.stroke();
+      const fTop = waterY - state.fish.floatNotch * 8;
+      g.fillStyle = '#ff3b5c'; g.fillRect(fx - 2, fTop, 4, 24);
+      g.fillStyle = '#2dd4bf'; g.beginPath(); g.ellipse(fx, fTop + 30, 5, 11, 0, 0, Math.PI * 2); g.fill();
+    }
+
+    const fc = document.getElementById('fishFloatCanvas');
+    const fg = fc.getContext('2d');
+    const fw = fc.width, fh = fc.height, fwY = fh * 0.52;
+    fg.fillStyle = '#89b3b8'; fg.fillRect(0, 0, fw, fwY);
+    fg.fillStyle = '#1e4d52'; fg.fillRect(0, fwY, fw, fh - fwY);
+    const zTop = fwY - state.fish.floatNotch * 14;
+    const cols = ['#ff3b5c', '#facc15', '#22e584'];
+    for (let i = 0; i < 8; i++) {
+      fg.fillStyle = cols[i % 3];
+      fg.fillRect(fw / 2 - 3, zTop + i * 14, 6, 12);
+    }
+    fg.fillStyle = '#2dd4bf';
+    fg.beginPath(); fg.ellipse(fw / 2, zTop + 125, 9, 20, 0, 0, Math.PI * 2); fg.fill();
+  }
+
+  /* ==================== 9. SCREEN 3: KHU NUÔI 4 BỂ CÁ (BẢN DỰ PHÒNG) ==================== */
+  window.selectAqTank = function(idx) {
+    if (!state.aqua.tanks[idx].unlocked) { showToast('🔒 Bể chưa mở — bấm "🏠 Mở Bể Mới"!'); return; }
+    SFX.click(); state.aqua.activeTank = idx; syncAllHuds();
+  };
+  window.unlockNextTank = function() {
+    const idx = state.aqua.tanks.findIndex(t => !t.unlocked);
+    if (idx === -1) { showToast('🏠 Bạn đã mở đủ cả 4 bể cá!'); return; }
+    const cost = idx * 220;
+    if (state.money < cost) { showToast(`💰 Cần ${cost}k để mở Bể #${idx + 1}!`); return; }
+    state.money -= cost; state.aqua.tanks[idx].unlocked = true; state.aqua.activeTank = idx;
+    pushSharedState(); SFX.coin(); syncAllHuds(); showToast(`🏠 Đã mở ${state.aqua.tanks[idx].name}!`);
+  };
+  window.setAqFood = function(k) {
+    state.aqua.foodType = k;
+    ['pellet', 'veggie', 'spiru'].forEach(id => document.getElementById(`aqFood_${id}`).classList.toggle('btn-active', id === k));
+  };
+  window.dropAqFood = function(nx) {
+    const tk = state.aqua.tanks[state.aqua.activeTank];
+    const k = state.aqua.foodType;
+    if (k === 'pellet') { if (state.aqua.pellet <= 0) { showToast('Hết cám!'); return; } state.aqua.pellet--; }
+    else if (k === 'spiru') { if (state.aqua.spiru <= 0) { showToast('Hết tảo!'); return; } state.aqua.spiru--; }
+    else {
+      if ((state.inv.cabbage || 0) > 0) state.inv.cabbage--;
+      else if ((state.inv.carrot || 0) > 0) state.inv.carrot--;
+      else { showToast('🥬 Hết rau vườn — hãy thu hoạch Bắp Cải hoặc Cà Rốt ngoài vườn!'); return; }
+    }
+    for (let i = 0; i < 5; i++) {
+      tk.pellets.push({ nx: Math.max(0.1, Math.min(0.9, nx + (Math.random() - 0.5) * 0.12)), ny: 0.08, col: k === 'veggie' ? '#22c55e' : k === 'spiru' ? '#06b6d4' : '#d97706' });
+    }
+    pushSharedState(); SFX.plop(); syncAllHuds();
+  };
+  window.buyAqFishRandom = function() {
+    const tk = state.aqua.tanks[state.aqua.activeTank];
+    if (tk.fishes.length >= 10) { showToast('Bể đã đầy 10 con — hãy mở thêm bể mới!'); return; }
+    if (state.money < 60) { showToast('💰 Cần 60k để mua cá giống!'); return; }
+    state.money -= 60;
+    const sp = AQ_SPECIES[Math.floor(Math.random() * AQ_SPECIES.length)];
+    tk.fishes.push({ id: 'af_' + Date.now(), speciesId: sp.id, cm: 6.5, health: 98, hunger: 65, nx: 0.5, ny: 0.4, vx: 0.05, vy: 0, facing: 1, phase: 0 });
+    state.aqua.syncedTotalFish = null;
+    pushSharedState(); SFX.coin(); syncAllHuds(); showToast(`🐟 Đã thả ${sp.name} vào ${tk.name}!`);
+  };
+  window.aqAction = function(act) {
+    const tk = state.aqua.tanks[state.aqua.activeTank];
+    if (act === 'filter') { tk.dirt = 0; showToast('🧽 Đã rửa sạch bông lọc bể!'); }
+    else if (act === 'bio') { if (state.money < 12) return; state.money -= 12; tk.nh3 = 0.01; showToast('🦠 Đã châm Vi Sinh hạ NH3!'); }
+    else if (act === 'water') { if (state.money < 15) return; state.money -= 15; tk.nh3 *= 0.5; tk.o2 = 8.6; showToast('💧 Đã thay 30% nước sạch!'); }
+    pushSharedState(); SFX.plop(); syncAllHuds();
+  };
+
+  function renderJpOrdersModal() {
+    const tk = state.aqua.tanks[state.aqua.activeTank];
+    document.getElementById('jpOrdersBody').innerHTML = AQ_SPECIES.map(sp => {
+      const fIdx = tk.fishes.findIndex(f => f.speciesId === sp.id);
+      return `
+        <div class="card row-between">
+          <div>
+            <b class="c-amber">🇯🇵 ${sp.jp} (${sp.name})</b>
+            <div class="c-dim" style="font-size:11px">Nghệ nhân Nhật đặt mua cá khỏe tại ${tk.name}</div>
+          </div>
+          <button class="btn btn-emerald btn-sm" ${fIdx === -1 ? 'disabled' : ''} onclick="fulfillJpOrder('${sp.id}',${sp.sell})">🤝 Giao (+${sp.sell}k)</button>
+        </div>`;
+    }).join('');
+  }
+  window.fulfillJpOrder = function(sid, pay) {
+    const tk = state.aqua.tanks[state.aqua.activeTank];
+    const idx = tk.fishes.findIndex(f => f.speciesId === sid);
+    if (idx === -1) return;
+    tk.fishes.splice(idx, 1); state.money += pay;
+    state.aqua.syncedTotalFish = null;
+    SFX.coin(); addXp(30); pushSharedState(); syncAllHuds(); renderJpOrdersModal();
+    showToast(`🇯🇵 ありがとうございます! Giao đơn thành công +${pay}k!`);
+  };
+
+  function renderAquariumScene(t) {
+    const c = document.getElementById('aqCanvas');
+    const g = c.getContext('2d');
+    const W = c.clientWidth, H = c.clientHeight;
+    if (W < 10 || H < 10) return;
+    const tk = state.aqua.tanks[state.aqua.activeTank];
+    const tx = 18, ty = 14, tw = W - 36, th = H - 82;
+
+    g.clearRect(0, 0, W, H);
+    const wg = g.createLinearGradient(0, ty, 0, ty + th);
+    wg.addColorStop(0, tk.nh3 > 0.055 ? '#2f7a68' : '#2394ac');
+    wg.addColorStop(1, tk.nh3 > 0.055 ? '#12332a' : '#0b3544');
+    g.fillStyle = wg; rRect(g, tx, ty, tw, th, 16); g.fill();
+    g.strokeStyle = tk.nh3 > 0.055 ? '#fb7185' : '#67e8f9'; g.lineWidth = 3; g.stroke();
+
+    const sandY = ty + th - 36;
+    g.fillStyle = '#b98d56'; rRect(g, tx + 2, sandY, tw - 4, 34, 12); g.fill();
+
+    for (let i = 0; i < 12; i++) {
+      const px = tx + 42 + i * ((tw - 84) / 11);
+      const sway = Math.sin(t * 1.8 + i) * 10;
+      g.strokeStyle = 'rgba(34, 197, 94, 0.55)'; g.lineWidth = 4;
+      g.beginPath(); g.moveTo(px, sandY + 2); g.quadraticCurveTo(px + sway * 0.5, sandY - 65, px + sway, sandY - 120); g.stroke();
+    }
+
+    tk.pellets.forEach(p => {
+      g.fillStyle = p.col; g.beginPath(); g.arc(tx + p.nx * tw, ty + p.ny * (th - 40), 4, 0, Math.PI * 2); g.fill();
+    });
+
+    tk.fishes.forEach(f => {
+      const sp = AQ_SPECIES.find(s => s.id === f.speciesId) || AQ_SPECIES[0];
+      const fx = tx + f.nx * tw, fy = ty + f.ny * (th - 50);
+      g.save(); g.translate(fx, fy); g.scale(f.facing, 1);
+      g.fillStyle = sp.col; g.beginPath(); g.ellipse(0, 0, 26, 13, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = sp.patch; g.beginPath(); g.ellipse(4, -3, 10, 6, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = sp.col; g.beginPath(); g.moveTo(-24, 0); g.lineTo(-38, -12 + Math.sin(f.phase) * 4); g.lineTo(-38, 12 + Math.sin(f.phase) * 4); g.closePath(); g.fill();
+      g.fillStyle = '#0f172a'; g.beginPath(); g.arc(16, -2, 3, 0, Math.PI * 2); g.fill();
+      g.restore();
+    });
+
+    g.fillStyle = 'rgba(6, 22, 29, 0.72)'; rRect(g, tx + 14, ty + 14, 295, 58, 10); g.fill();
+    g.font = '700 12px monospace';
+    g.fillStyle = '#e0f2fe'; g.fillText(`${tk.name} · ${tk.temp.toFixed(1)}°C · pH ${tk.ph.toFixed(1)}`, tx + 24, ty + 34);
+    g.fillStyle = tk.nh3 > 0.045 ? '#fb7185' : '#6ee7b7';
+    g.fillText(`NH3 ${tk.nh3.toFixed(3)} · O2 ${tk.o2.toFixed(1)} · Bẩn ${Math.round(tk.dirt)}%`, tx + 24, ty + 55);
+  }
+
+  document.getElementById('aqCanvas').addEventListener('click', e => {
+    const r = e.target.getBoundingClientRect();
+    dropAqFood((e.clientX - r.left) / r.width);
+  });
+
+  /* ==================== 10. SCREEN 4: PHÒNG PLC (BẢN DỰ PHÒNG) ==================== */
+  window.setPlcCpu = function(mode) { SFX.click(); state.plc.cpu = mode; pushSharedState(); syncAllHuds(); renderPlcRungsUi(); };
+  window.togglePlcEstop = function() {
+    state.plc.eStop = !state.plc.eStop;
+    pushSharedState(); SFX.err(); syncAllHuds(); renderPlcRungsUi();
+    showToast(state.plc.eStop ? '🛑 E-STOP ĐÃ KÍCH HOẠT! Ngắt toàn bộ ngõ ra Q.' : '🔓 Đã nhả E-STOP!');
+  };
+  window.injectPlcDrought = function() {
+    state.beds.forEach(b => { b.moisture = 32; });
+    pushSharedState(); SFX.err();
+    showToast('🌵 Đã giả lập hạn hán vườn rau (32%) — Quan sát PLC tự bật Q0.5 tưới!');
+  };
+  window.setAllPlcAuto = function() {
+    Object.keys(state.plc.modes).forEach(k => { state.plc.modes[k] = 'AUTO'; });
+    state.plc.autoGarden = true;
+    pushSharedState(); SFX.coin(); renderPlcRungsUi(); syncAllHuds();
+  };
+  window.setPlcMode = function(qKey, mode) {
+    state.plc.modes[qKey] = mode;
+    if (qKey === 'Q05') state.plc.autoGarden = (mode === 'AUTO');
+    pushSharedState(); SFX.click(); renderPlcRungsUi(); syncAllHuds();
+  };
+  window.nudgePlcSp = function(key, delta) {
+    if (key === 'moistSp') state.plc.moistSp = Math.max(25, Math.min(80, state.plc.moistSp + delta));
+    if (key === 'nh3Sp') state.plc.nh3Sp = Number(Math.max(0.02, Math.min(0.10, state.plc.nh3Sp + delta)).toFixed(3));
+    if (key === 'o2Sp') state.plc.o2Sp = Number(Math.max(4.5, Math.min(8.0, state.plc.o2Sp + delta)).toFixed(1));
+    pushSharedState(); SFX.click(); renderPlcRungsUi();
+  };
+
+  function renderPlcRungsUi() {
+    const avgM = Math.round(state.beds.reduce((s, b) => s + b.moisture, 0) / Math.max(1, state.beds.length));
+    const tk0 = state.aqua.tanks[0];
+    const rows = [
+      { id: 'Q05', title: 'Van điện từ tưới Vườn Rau (Q0.5)', live: `Ẩm TB: ${avgM}%`, spKey: 'moistSp', spTxt: `<= ${state.plc.moistSp}%`, step: 4, on: state.plc.valveQ05 },
+      { id: 'Q01', title: 'Bơm Vi Sinh Bể Cá #1 (Q0.1)', live: `NH3: ${tk0.nh3.toFixed(3)}`, spKey: 'nh3Sp', spTxt: `>= ${state.plc.nh3Sp.toFixed(3)}`, step: 0.005, on: state.plc.bioQ01 },
+      { id: 'Q03', title: 'Máy Sục Khí Oxy Bể #1 (Q0.3)', live: `O2: ${tk0.o2.toFixed(1)}`, spKey: 'o2Sp', spTxt: `<= ${state.plc.o2Sp.toFixed(1)}`, step: 0.3, on: state.plc.airQ03 }
+    ];
+    document.getElementById('plcRungsBox').innerHTML = rows.map(r => `
+      <div class="card" style="border-color:${r.on ? '#10b981' : 'rgba(255,255,255,0.1)'}">
+        <div class="row-between">
+          <b class="c-cyan" style="font-size:12px">${r.title}</b>
+          <span class="tag ${r.on ? 'tag-green' : 'tag-amber'} mono">${r.on ? '⚡ ĐANG CHẠY' : '⏳ CHỜ NGƯỠNG'}</span>
+        </div>
+        <div class="row-between" style="margin-top:7px;font-size:11.5px">
+          <span class="mono">Hiện tại: <b class="c-emerald">${r.live}</b> · Ngưỡng: <b class="c-amber">${r.spTxt}</b></span>
+          <div class="hud-cluster">
+            <button class="btn btn-sm" onclick="nudgePlcSp('${r.spKey}',-${r.step})">−</button>
+            <button class="btn btn-sm" onclick="nudgePlcSp('${r.spKey}',${r.step})">+</button>
+            <button class="btn btn-sm ${state.plc.modes[r.id] === 'OFF' ? 'btn-coral' : ''}" onclick="setPlcMode('${r.id}','OFF')">OFF</button>
+            <button class="btn btn-sm ${state.plc.modes[r.id] === 'MAN' ? 'btn-amber' : ''}" onclick="setPlcMode('${r.id}','MAN')">MAN</button>
+            <button class="btn btn-sm ${state.plc.modes[r.id] === 'AUTO' ? 'btn-active' : ''}" onclick="setPlcMode('${r.id}','AUTO')">AUTO</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function renderPlcPid(t) {
+    const c = document.getElementById('plcPidCanvas');
+    const g = c.getContext('2d');
+    const W = c.clientWidth, H = c.clientHeight;
+    if (W < 10 || H < 10) return;
+    g.fillStyle = '#051217'; g.fillRect(0, 0, W, H);
+
+    g.strokeStyle = state.plc.valveQ05 ? '#22d3ee' : '#264450'; g.lineWidth = 7;
+    g.beginPath(); g.moveTo(W * 0.25, H * 0.55); g.lineTo(W * 0.78, H * 0.55); g.stroke();
+    if (state.plc.valveQ05) {
+      g.strokeStyle = '#e0f2fe'; g.lineWidth = 2.5; g.setLineDash([8, 10]); g.lineDashOffset = -t * 42; g.stroke(); g.setLineDash([]);
+    }
+
+    const box = (x, y, w, h, col, title, sub) => {
+      g.fillStyle = '#0b1f28'; g.strokeStyle = col; g.lineWidth = 2;
+      rRect(g, x, y, w, h, 10); g.fill(); g.stroke();
+      g.fillStyle = col; g.font = '800 12px Inter, sans-serif'; g.fillText(title, x + 10, y + 22);
+      g.fillStyle = '#e2e8f0'; g.font = '700 11px monospace'; g.fillText(sub, x + 10, y + 42);
+    };
+    const tk0 = state.aqua.tanks[0];
+    const avgM = Math.round(state.beds.reduce((s, b) => s + b.moisture, 0) / Math.max(1, state.beds.length));
+    box(W * 0.05, H * 0.36, W * 0.26, 76, '#38bdf8', '🐠 BỂ CÁ #1', `NH3 ${tk0.nh3.toFixed(3)} · O2 ${tk0.o2.toFixed(1)}`);
+    box(W * 0.35, H * 0.08, W * 0.30, 68, '#f59e0b', '⚡ CPU-1214C', `${state.plc.eStop ? 'E-STOP' : state.plc.cpu} · OB1`);
+    box(W * 0.42, H * 0.44, W * 0.16, 56, state.plc.valveQ05 ? '#10b981' : '#64748b', 'Q0.5 VAN', state.plc.valveQ05 ? 'OPEN' : 'CLOSED');
+    box(W * 0.67, H * 0.36, W * 0.28, 76, '#34d399', `🌱 VƯỜN (${state.beds.length} luống)`, `Độ ẩm TB: ${avgM}%`);
+  }
+
+  /* ==================== 11. SCREEN 5: PHÒNG LÀM VIỆC (BẢN DỰ PHÒNG) ==================== */
+  window.switchWorkTab = function(tab) {
+    SFX.click(); state.work.tab = tab;
+    ['plc', 'cnc', 'lang', 'pomo'].forEach(k => document.getElementById(`wTab_${k}`).classList.toggle('btn-active', k === tab));
+    renderWorkBody();
+  };
+
+  function renderWorkBody() {
+    const body = document.getElementById('workBody');
+    const tab = state.work.tab;
+    if (tab === 'plc') {
+      body.innerHTML = `
+        <div class="pane">
+          <b class="c-emerald">⚡ Bài Tập Lập Trình PLC (Structured Text · +85k)</b>
+          <div class="card" style="font-size:12px;line-height:1.5">Viết logic điều khiển tưới vườn rau: Khi <code>MOIST &lt; 52</code> và không mưa (<code>NOT RAIN</code>) thì bật van <code>Q0.5 := TRUE</code> và bơm <code>Q0.0 := TRUE</code>.</div>
+          <textarea id="wPlcEdit" class="code-editor">${state.work.plcCode}</textarea>
+          <button class="btn btn-emerald" onclick="gradeWorkPlc()">▶ Chạy & Nhận Lương (+85k)</button>
+        </div>
+        <div class="pane">
+          <b class="c-cyan">💡 Gợi ý chuẩn IEC 61131-3</b>
+          <div class="card mono" style="font-size:11.5px;line-height:1.6;color:#a7f3d0">IF MOIST &lt; 52 AND NOT RAIN THEN<br/>&nbsp;&nbsp;Q0.5 := TRUE;<br/>&nbsp;&nbsp;Q0.0 := TRUE;<br/>ELSE<br/>&nbsp;&nbsp;Q0.5 := FALSE;<br/>END_IF;</div>
+          <div class="card c-dim" style="font-size:11.5px">Tiền lương nhận được ở Phòng Làm Việc sẽ cộng thẳng vào quỹ chung để mở rộng vườn rau 18 luống và 4 bể cá cảnh!</div>
+        </div>`;
+    } else if (tab === 'cnc') {
+      body.innerHTML = `
+        <div class="pane">
+          <b class="c-cyan">🛠 Bản Vẽ Phay Rãnh Chữ L (100×80mm · +95k)</b>
+          <div class="card" style="font-size:12px">Từ <code>(X15, Y15)</code> phay thẳng <code>G01</code> tới <code>(X15, Y65)</code> → <code>(X85, Y65)</code> → <code>(X85, Y45)</code>.</div>
+          <div class="canvas-wrap"><canvas id="wCncCanvas"></canvas></div>
+        </div>
+        <div class="pane">
+          <b class="c-amber">💻 Trình Soạn Thảo G-Code</b>
+          <textarea id="wCncEdit" class="code-editor">${state.work.cncCode}</textarea>
+          <button class="btn btn-emerald" onclick="gradeWorkCnc()">▶ Chạy Dao & Nhận Lương (+95k)</button>
+        </div>`;
+      setTimeout(() => { resizeCanvasById('wCncCanvas'); drawWorkCnc(); }, 20);
+    } else if (tab === 'lang') {
+      const q = WORK_VOCAB[state.work.quizIdx % WORK_VOCAB.length];
+      const opts = [q, ...WORK_VOCAB.filter(v => v.w !== q.w).slice(0, 2)].sort(() => Math.random() - 0.5);
+      body.innerHTML = `
+        <div class="pane">
+          <b class="c-cyan">🧠 Trắc Nghiệm EN / JP Kỹ Thuật (+25k / câu)</b>
+          <div class="card">
+            <div class="row-between"><b class="c-amber" style="font-size:16px">${q.w}</b><button class="btn btn-sm" onclick="speak('${q.w.split('(')[0]}','${q.lang}')">🔊 Nghe</button></div>
+            <div style="display:flex;flex-direction:column;gap:6px;margin-top:10px">
+              ${opts.map(o => `<button class="btn" style="justify-content:flex-start" onclick="answerWorkLang('${o.w === q.w}')">${o.m}</button>`).join('')}
+            </div>
+          </div>
+        </div>
+        <div class="pane">
+          <b class="c-amber">📚 Từ Vựng Kỹ Thuật Trong Xưởng</b>
+          ${WORK_VOCAB.map(v => `<div class="card row-between"><div><b class="c-cyan">${v.w}</b><div class="c-dim" style="font-size:11px">${v.m}</div></div><button class="btn btn-sm" onclick="speak('${v.w.split('(')[0]}','${v.lang}')">🔊</button></div>`).join('')}
+        </div>`;
+    } else {
+      const m = String(Math.floor(state.work.pomoSec / 60)).padStart(2, '0');
+      const s = String(Math.floor(state.work.pomoSec % 60)).padStart(2, '0');
+      body.innerHTML = `
+        <div class="pane">
+          <b class="c-emerald">⏱ Đồng Hồ Tập Trung Pomodoro (+25k / phiên)</b>
+          <div class="card" style="text-align:center;padding:22px">
+            <div id="wPomoTxt" class="mono c-cyan" style="font-size:40px;font-weight:900">${m}:${s}</div>
+            <div style="display:flex;justify-content:center;gap:8px;margin-top:12px">
+              <button class="btn btn-emerald" onclick="toggleWorkPomo()">${state.work.pomoRun ? '⏸ Tạm dừng' : '▶ Bắt đầu'}</button>
+              <button class="btn" onclick="resetWorkPomo(25)">25p</button>
+              <button class="btn" onclick="resetWorkPomo(5)">5p</button>
+            </div>
+          </div>
+          <div class="card" style="display:flex;gap:6px">
+            <input type="text" id="wNewTaskInp" placeholder="Nhập bài tập ngoài đời của bạn..." style="flex:1" />
+            <button class="btn btn-emerald" onclick="addWorkTask()">+ Thêm</button>
+          </div>
+        </div>
+        <div class="pane">
+          <b class="c-amber">📋 Việc Tự Tạo & Nghiệm Thu Lương</b>
+          ${state.work.tasks.map((tk, i) => `
+            <div class="card row-between">
+              <b class="${tk.done ? 'c-dim' : ''}" style="font-size:12.5px">${tk.done ? '✅ ' : ''}${tk.title}</b>
+              <button class="btn btn-sm btn-emerald" ${tk.done ? 'disabled' : ''} onclick="doneWorkTask(${i})">💰 +${tk.reward}k</button>
+            </div>`).join('')}
+        </div>`;
+    }
+  }
+
+  window.gradeWorkPlc = function() {
+    const code = (document.getElementById('wPlcEdit').value || '').toUpperCase();
+    state.work.plcCode = document.getElementById('wPlcEdit').value;
+    if (code.includes('MOIST') && code.includes('52') && code.includes('Q0.5') && code.includes('Q0.0')) {
+      state.money += 85; addXp(40); pushSharedState(); SFX.coin(); syncAllHuds();
+      showToast('✅ Code PLC chính xác! Nhận +85k lương & +40 XP!');
+    } else { SFX.err(); showToast('❌ Thiếu biến MOIST / 52 / Q0.5 / Q0.0!'); }
+  };
+
+  function drawWorkCnc() {
+    const c = document.getElementById('wCncCanvas');
+    if (!c) return;
+    const g = c.getContext('2d');
+    const W = c.clientWidth || 360, H = c.clientHeight || 220;
+    g.fillStyle = '#041015'; g.fillRect(0, 0, W, H);
+    const sc = Math.min((W - 40) / 100, (H - 40) / 80);
+    const ox = (W - 100 * sc) / 2, oy = H - (H - 80 * sc) / 2;
+    const sx = x => ox + x * sc, sy = y => oy - y * sc;
+    g.strokeStyle = '#38bdf8'; g.strokeRect(sx(0), sy(80), 100 * sc, 80 * sc);
+    g.strokeStyle = '#10b981'; g.setLineDash([5, 4]); g.lineWidth = 2.5;
+    g.beginPath(); g.moveTo(sx(15), sy(15)); g.lineTo(sx(15), sy(65)); g.lineTo(sx(85), sy(65)); g.lineTo(sx(85), sy(45)); g.stroke();
+    g.setLineDash([]);
+    g.strokeStyle = '#fbbf24'; g.lineWidth = 3;
+    state.work.cncMoves.forEach(m => {
+      if (m.mode === 'G01') { g.beginPath(); g.moveTo(sx(m.x1), sy(m.y1)); g.lineTo(sx(m.x2), sy(m.y2)); g.stroke(); }
+    });
+  }
+
+  window.gradeWorkCnc = function() {
+    const raw = document.getElementById('wCncEdit').value || '';
+    state.work.cncCode = raw;
+    let cx = 0, cy = 0, mode = 'G00';
+    const moves = [];
+    raw.split('\n').forEach(line => {
+      const u = line.toUpperCase();
+      if (u.includes('G01') || u.includes('G1 ')) mode = 'G01';
+      if (u.includes('G00') || u.includes('G0 ')) mode = 'G00';
+      const xm = u.match(/X(\d+)/), ym = u.match(/Y(\d+)/);
+      if (xm || ym) {
+        const nx = xm ? Number(xm[1]) : cx, ny = ym ? Number(ym[1]) : cy;
+        moves.push({ mode, x1: cx, y1: cy, x2: nx, y2: ny });
+        cx = nx; cy = ny;
+      }
+    });
+    state.work.cncMoves = moves;
+    drawWorkCnc();
+    const u = raw.toUpperCase();
+    if (u.includes('X15') && u.includes('Y65') && u.includes('X85') && u.includes('Y45')) {
+      state.money += 95; addXp(45); pushSharedState(); SFX.coin(); syncAllHuds();
+      showToast('✅ Gia công CNC chuẩn biên dạng! Nhận +95k & +45 XP!');
+    } else { SFX.err(); showToast('⚠ Chưa đủ tọa độ (X15,Y65) → (X85,Y65) → (X85,Y45)!'); }
+  };
+
+  window.answerWorkLang = function(ok) {
+    if (ok === 'true') { state.money += 25; addXp(15); pushSharedState(); SFX.coin(); showToast('🎉 Chính xác! +25k lương!'); }
+    else { SFX.err(); showToast('❌ Chưa đúng, thử câu tiếp theo nhé!'); }
+    state.work.quizIdx++; syncAllHuds(); renderWorkBody();
+  };
+  window.toggleWorkPomo = function() { state.work.pomoRun = !state.work.pomoRun; renderWorkBody(); };
+  window.resetWorkPomo = function(m) { state.work.pomoRun = false; state.work.pomoSec = m * 60; renderWorkBody(); };
+  window.addWorkTask = function() {
+    const el = document.getElementById('wNewTaskInp');
+    const txt = (el.value || '').trim(); if (!txt) return;
+    state.work.tasks.unshift({ id: 'tk_' + Date.now(), title: txt, reward: 70, done: false });
+    el.value = ''; renderWorkBody();
+  };
+  window.doneWorkTask = function(i) {
+    const tk = state.work.tasks[i]; if (!tk || tk.done) return;
+    tk.done = true; state.money += tk.reward; addXp(30); pushSharedState(); SFX.coin(); syncAllHuds(); renderWorkBody();
+    showToast(`💰 Đã nghiệm thu "${tk.title}" (+${tk.reward}k)!`);
+  };
+
+  /* ==================== 12. HUD SYNC, RESIZE, INPUTS & MAIN LOOP ==================== */
+  function syncAllHuds() {
+    const mStr = `${Math.round(state.money)}k`;
+    const lvStr = `LV.${state.level}`;
+    const hh = String(Math.floor(state.hour)).padStart(2, '0');
+    const mm = String(Math.floor((state.hour % 1) * 60)).padStart(2, '0');
+
+    ['uiMoney', 'fMoney', 'aMoney', 'wMoney', 'zfMoney'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = mStr; });
+    ['uiLevel', 'wLevel'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = lvStr; });
+    document.getElementById('uiDay').textContent = state.day;
+    document.getElementById('uiClock').textContent = `${hh}:${mm}`;
+    document.getElementById('uiBedCount').textContent = state.beds.length;
+    document.getElementById('uiInvCount').textContent = Object.values(state.inv).reduce((s, v) => s + v, 0);
+
+    const totalAqFish = typeof state.aqua.syncedTotalFish === 'number'
+      ? state.aqua.syncedTotalFish
+      : state.aqua.tanks.reduce((s, tk) => s + tk.fishes.length, 0);
+    document.getElementById('uiAqFishCnt').textContent = totalAqFish;
+
+    const btnPlcTop = document.getElementById('btnPlcAutoTop');
+    btnPlcTop.textContent = state.plc.valveQ05 ? '⚡ PLC Tưới: ĐANG TƯỚI!' : state.plc.autoGarden ? '⚡ PLC Tưới: AUTO' : '⏸ PLC Tưới: TẮT';
+    btnPlcTop.classList.toggle('btn-active', state.plc.autoGarden || state.plc.valveQ05);
+
+    const btnExp = document.getElementById('btnExpandGarden');
+    btnExp.textContent = state.bedSlots >= 18 ? '🌱 Đã tối đa 18 luống' : `🌱 +6 luống (${state.bedSlots === 6 ? 160 : 280}k)`;
+    btnExp.disabled = state.bedSlots >= 18;
+
+    // Fishing HUD
+    const f = state.fish;
+    document.getElementById('fWeatherPill').textContent = FISH_WEATHERS[f.weatherIdx].label;
+    document.getElementById('fNetCnt').textContent = f.keepnet.length;
+    document.getElementById('fBaitTxt').textContent = `${f.baitName} (còn ${f.baitCount} viên · xả ${f.groundCount}) · Ổ mồi: ${f.nestPct}%`;
+    document.getElementById('fBaitPctTxt').textContent = `Mồi ${f.baitCount}v`;
+    document.getElementById('btnFishMain').textContent = f.phase === 'IDLE' ? '🎣 Ra Mồi (Space)' : f.phase === 'FIGHT' ? `🔥 BO CÁ (${Math.round(f.fightProg)}%)` : '⚡ GIẬT CẦN! (Space)';
+
+    // Aquarium HUD
+    document.getElementById('aqCntPellet').textContent = state.aqua.pellet;
+    document.getElementById('aqCntVeggie').textContent = (state.inv.cabbage || 0) + (state.inv.carrot || 0);
+    document.getElementById('aqCntSpiru').textContent = state.aqua.spiru;
+    document.getElementById('aqTankTabs').innerHTML = state.aqua.tanks.map((tk, i) => `
+      <button class="btn btn-sm ${i === state.aqua.activeTank ? 'btn-active' : ''}" onclick="selectAqTank(${i})">
+        ${tk.unlocked ? `🐠 #${i + 1} (${tk.fishes.length})` : `🔒 #${i + 1}`}
+      </button>
+    `).join('');
+
+    // PLC HUD
+    const cpuPill = document.getElementById('plcCpuPill');
+    cpuPill.textContent = state.plc.eStop ? 'E-STOP!' : `CPU: ${state.plc.cpu}`;
+    cpuPill.className = `tag mono ${state.plc.eStop ? 'tag-coral' : state.plc.cpu === 'RUN' ? 'tag-green' : 'tag-amber'}`;
+    const linkB = document.getElementById('plcLinkBadge');
+    linkB.textContent = state.plc.valveQ05 ? 'Q0.5 Van Tưới: ĐANG MỞ!' : 'Q0.5 Van Tưới: CHỜ';
+    linkB.className = `tag mono ${state.plc.valveQ05 ? 'tag-green' : 'tag-cyan'}`;
+  }
+
+  function resizeCanvasById(id) {
+    const c = document.getElementById(id);
+    if (!c) return;
+    const w = c.clientWidth || (c.parentElement ? c.parentElement.clientWidth : 0);
+    const h = c.clientHeight || (c.parentElement ? c.parentElement.clientHeight : 0);
+    if (w < 4 || h < 4) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    c.width = Math.floor(w * dpr);
+    c.height = Math.floor(h * dpr);
+    c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function resizeAllCanvases() {
+    ['walkCanvas', 'fishCanvas', 'aqCanvas', 'plcPidCanvas', 'wCncCanvas'].forEach(resizeCanvasById);
+  }
+  window.addEventListener('resize', resizeAllCanvases);
+
+  window.addEventListener('keydown', e => {
+    if (['INPUT', 'TEXTAREA'].includes(document.activeElement && document.activeElement.tagName)) return;
+    const k = e.key.toLowerCase();
+    state.keys[k] = true;
+    if (k === 'escape') closeModals();
+    if (k === 'e' && state.activeScreen === 'scr_walk' && state.nearZone) enterNearZone();
+    if (k === ' ' && state.activeScreen === 'scr_fish') { e.preventDefault(); fishPrimaryAction(); }
+    if (k === 'x' && state.activeScreen === 'scr_fish') fishThrowGroundbait();
+  });
+  window.addEventListener('keyup', e => { state.keys[e.key.toLowerCase()] = false; });
+
+  let lastTs = 0, uiAccum = 0, saveAccum = 0;
+  function loop(ts) {
+    try {
+      const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+      lastTs = ts;
+      const t = ts / 1000;
+
+      updateSimulation(dt);
+      if (state.activeScreen === 'scr_walk') renderWalkWorld(t);
+      else if (state.activeScreen === 'scr_fish') renderFishingScene(t);
+      else if (state.activeScreen === 'scr_aqua') renderAquariumScene(t);
+      else if (state.activeScreen === 'scr_plc') renderPlcPid(t);
+
+      uiAccum += dt;
+      if (uiAccum >= 0.25) {
+        uiAccum = 0;
+        syncAllHuds();
+        if (state.activeScreen === 'scr_plc') renderPlcRungsUi();
+      }
+
+      saveAccum += dt;
+      if (saveAccum >= 1.5 && state.activeScreen !== 'zoneFrameScreen') {
+        saveAccum = 0;
+        pushSharedState();
+      }
+    } catch (err) {
+      console.error('AquaLogic Loop Error:', err);
+    }
+    requestAnimationFrame(loop);
+  }
+
+  function boot() {
+    loadSavedAvatar();
+    pullSharedState();
+    createGardenBeds(state.bedSlots);
+    initAquariumFishes();
+    resizeAllCanvases();
+    pushSharedState();
+    syncAllHuds();
+    renderWalkWorld(0.1);
+    showToast('🌿 Sân Tổng AquaLogic (Hub GitHub Pages) đã sẵn sàng!', 3600);
+    requestAnimationFrame(loop);
+  }
+
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    setTimeout(boot, 0);
+  } else {
+    window.addEventListener('DOMContentLoaded', boot);
+  }
+})();
+</script>
+</body>
+</html>
